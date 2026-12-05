@@ -1,0 +1,48 @@
+name: powder
+
+on:
+  schedule:
+    - cron: "17 12 * * *"   # 5:17 a.m. Mountain Standard Time (6:17 during daylight time)
+    - cron: "7 1 * * *"     # 6:07 p.m. MST the previous evening (7:07 during daylight time)
+  push:
+    branches: [main]        # republishes the app; sends no alert
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test notification
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  powder:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Check snow and send alerts
+        run: python3 family-powder/scripts/powder_alert.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NOTIFY: ${{ github.event_name == 'schedule' }}
+          TEST: ${{ inputs.test }}
+          POWDER_INCHES: ${{ vars.POWDER_INCHES }}
+          APP_URL: ${{ steps.pages.outputs.base_url }}/
+      - uses: actions/upload-pages-artifact@v3
+        if: ${{ !cancelled() }}
+        with:
+          path: family-powder/site
+      - uses: actions/deploy-pages@v4
+        if: ${{ !cancelled() }}
+        id: deploy

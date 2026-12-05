@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DENVER = ZoneInfo("America/Denver")
 UA = {"User-Agent": "family-powder-app (personal use)"}
 MODELS = ["gfs_seamless", "ecmwf_ifs025", "gem_seamless", "icon_seamless"]
+NBM = "ncep_nbm_conus"  # supplies its own snow ratio
 
 
 def get_json(url):
@@ -49,25 +50,48 @@ def bucket_hours(hours, min_hours):
     return {d: v for d, v in total.items() if count[d] >= min_hours}
 
 
-def model_forecasts(resorts):
+def snow_ratio(c):
+    """Kuchera formula applied to 2 m temperature (deg C), held between 5 and 18 to 1."""
+    x = -1.99 - c
+    return min(18, max(5, 12 + (2 * x if x < 0 else x)))
+
+
+def model_set(resorts, models):
     q = urllib.parse.urlencode({
         "latitude": ",".join(str(r["lat"]) for r in resorts),
         "longitude": ",".join(str(r["lon"]) for r in resorts),
         "elevation": ",".join(str(r["elev"]) for r in resorts),
-        "hourly": "snowfall", "models": ",".join(MODELS), "precipitation_unit": "inch",
+        "hourly": "snowfall,temperature_2m", "models": ",".join(models), "precipitation_unit": "inch",
         "timeformat": "unixtime", "timezone": "America/Denver", "past_days": 2, "forecast_days": 4,
     })
     res = get_json("https://api.open-meteo.com/v1/forecast?" + q)
     res = res if isinstance(res, list) else [res]
     out = {}
     for r, loc in zip(resorts, res):
-        sources = []
-        for m in MODELS:
-            vals = loc["hourly"].get("snowfall_" + m)
-            if vals:
-                starts = [datetime.fromtimestamp(t - 3600, timezone.utc) for t in loc["hourly"]["time"]]
-                sources.append(bucket_hours(zip(starts, vals), 20))
+        hourly, sources = loc["hourly"], []
+        for m in models:
+            # Field names carry the model name only when more than one model is requested.
+            def field(f):
+                return hourly.get(f"{f}_{m}") or (hourly.get(f) if len(models) == 1 else None)
+            vals, temps = field("snowfall"), field("temperature_2m")
+            if not vals:
+                continue
+            if m != NBM and temps:
+                # Open-Meteo uses a flat 7 to 1; replace it with the temperature estimate.
+                vals = [v if v is None or c is None else v * snow_ratio(c) / 7 for v, c in zip(vals, temps)]
+            starts = [datetime.fromtimestamp(x - 3600, timezone.utc) for x in hourly["time"]]
+            sources.append(bucket_hours(zip(starts, vals), 20))
         out[r["id"]] = sources
+    return out
+
+
+def model_forecasts(resorts):
+    out = model_set(resorts, MODELS)
+    try:  # asked for separately so a problem with NBM cannot take down the others
+        for rid, sources in model_set(resorts, [NBM]).items():
+            out[rid] += sources
+    except Exception as e:
+        print("WARNING: NBM:", e, file=sys.stderr)
     return out
 
 
@@ -95,7 +119,7 @@ def snotel(resorts):
     q = urllib.parse.urlencode({
         "stationTriplets": ",".join(ids), "elements": "SNWD", "duration": "HOURLY",
         "beginDate": (now - timedelta(days=2)).strftime("%Y-%m-%d"),
-        "endDate": (now + timedelta(days=1)).strftime("%Y-%m-%d"),
+        "endDate": (now + timedelta(days=1)).strftime("%Y-%m-%d"),  # a bare date means 00:00
     })
     out = {}
     for station in get_json("https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?" + q):

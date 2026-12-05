@@ -95,7 +95,7 @@ def snotel(resorts):
     q = urllib.parse.urlencode({
         "stationTriplets": ",".join(ids), "elements": "SNWD", "duration": "HOURLY",
         "beginDate": (now - timedelta(days=2)).strftime("%Y-%m-%d"),
-        "endDate": now.strftime("%Y-%m-%d"),
+        "endDate": (now + timedelta(days=1)).strftime("%Y-%m-%d"),
     })
     out = {}
     for station in get_json("https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?" + q):

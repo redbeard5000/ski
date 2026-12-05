@@ -48,8 +48,8 @@ select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--
 .val{font-variant-numeric:tabular-nums;color:var(--ink);font-size:11px;min-height:15px}
 .detail{padding:0 12px 14px;border-top:1px solid var(--line)}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
-th,td{padding:5px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:11.5px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 2px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 td.hit{font-weight:700;background:var(--soft)}
 .detail h3{font-size:13px;margin:14px 0 6px}
@@ -78,7 +78,7 @@ a{color:var(--snow)}
 </div>
 <p class="small live">Each number is snow in the 24 hours ending 6 a.m. that day (what you'd ski at first chair). It is the middle value of NOAA and the weather models. Tap a resort for the breakdown.</p>
 <div id="list"></div>
-<p class="small">Forecasts: <a href="https://www.weather.gov/">NOAA / National Weather Service</a> and <a href="https://open-meteo.com/">Open-Meteo</a> (GFS, ECMWF, GEM, ICON; CC BY 4.0). Sensor readings: USDA NRCS SNOTEL, a nearby gauge and not the resort's official report. Not listed because none of your passes reach them (the Ski Utah Passport covers kids in grades 4-6): Alta, Snowbasin, Park City, Powder Mountain, Sundance and Grand Targhee, among others. Your passes also reach places in Idaho, Montana, Washington, Alaska, Texas, the East, Canada and abroad that are not listed. Forecast mornings use Mountain time. Pass rules, ticket prices and parking were checked Dec 3 to 5, 2026. Prices change by date, so confirm before you drive. Drive times are rough estimates.</p>
+<p class="small">Forecasts: <a href="https://www.weather.gov/">NOAA / National Weather Service</a> and <a href="https://open-meteo.com/">Open-Meteo</a> (GFS, ECMWF, GEM, ICON, NBM; CC BY 4.0). Snow depth for GFS, ECMWF, GEM and ICON is this app's estimate from their water totals and air temperature; NOAA and NBM use their own snow ratios. Sensor readings: USDA NRCS SNOTEL, a nearby gauge and not the resort's official report. Not listed because none of your passes reach them (the Ski Utah Passport covers kids in grades 4-6): Alta, Snowbasin, Park City, Powder Mountain, Sundance and Grand Targhee, among others. Your passes also reach places in Idaho, Montana, Washington, Alaska, Texas, the East, Canada and abroad that are not listed. Forecast mornings use Mountain time. Pass rules, ticket prices and parking were checked Dec 3 to 5, 2026. Prices change by date, so confirm before you drive. Drive times are rough estimates.</p>
 </main>
 
 <script type="application/json" id="config">
@@ -137,7 +137,8 @@ a{color:var(--snow)}
 const LIVE = true;   /* false = guide only, no live snow */
 const CFG = JSON.parse(document.getElementById("config").textContent);
 const R = CFG.resorts;
-const MODELS = [["gfs_seamless","GFS"],["ecmwf_ifs025","ECMWF"],["gem_seamless","GEM"],["icon_seamless","ICON"]];
+const MODELS = [["gfs_seamless","GFS"],["ecmwf_ifs025","ECMWF"],["gem_seamless","GEM"],["icon_seamless","ICON"],["ncep_nbm_conus","NBM"]];
+const NBM = "ncep_nbm_conus";
 const SOURCES = ["NOAA", ...MODELS.map(m => m[1])];
 const $ = id => document.getElementById(id);
 const store = {
@@ -176,22 +177,40 @@ async function getJSON(url){
   } finally { clearTimeout(t); }
 }
 
-async function loadModels(){
-  const act = R.filter(inRegion), store_ = data;
+/* Open-Meteo turns model water into snow at a flat 7 to 1. Re-estimate the ratio from air
+   temperature (Kuchera formula applied to 2 m temperature, held between 5 and 18 to 1). */
+function snowRatio(c){
+  const x = -1.99 - c;
+  return Math.min(18, Math.max(5, 12 + (x < 0 ? 2*x : x)));
+}
+
+async function loadModelSet(act, keys){
   const q = new URLSearchParams({
     latitude: act.map(r=>r.lat).join(","), longitude: act.map(r=>r.lon).join(","), elevation: act.map(r=>r.elev).join(","),
-    hourly: "snowfall", models: MODELS.map(m=>m[0]).join(","), precipitation_unit: "inch",
+    hourly: "snowfall,temperature_2m", models: keys.join(","), precipitation_unit: "inch",
     timeformat: "unixtime", timezone: "America/Denver", past_days: 2, forecast_days: 11
   });
-  const res = await getJSON("https://api.open-meteo.com/v1/forecast?" + q);
+  const res = await getJSON("https://api.open-meteo.com/v1/forecast?" + q), store_ = data;
   [].concat(res).forEach((loc,i) => {
-    for (const [key,name] of MODELS){
-      const vals = loc.hourly["snowfall_"+key];
+    for (const [key,name] of MODELS.filter(m => keys.includes(m[0]))){
+      /* Field names carry the model name only when more than one model is requested. */
+      const field = f => loc.hourly[f+"_"+key] || (keys.length === 1 ? loc.hourly[f] : null);
+      const vals = field("snowfall"), temps = field("temperature_2m");
       if (!vals) continue;
+      /* NBM supplies its own snow ratio; the others get the temperature estimate. */
+      const inches = j => vals[j] == null || key === NBM || temps?.[j] == null ? vals[j] : vals[j] * snowRatio(temps[j]) / 7;
       /* Open-Meteo stamps each hourly total at the END of the hour. */
-      store_[act[i].id].src[name] = bucketHours(loc.hourly.time.map((t,j) => [(t-3600)*1000, vals[j]]), 20);
+      store_[act[i].id].src[name] = bucketHours(loc.hourly.time.map((t,j) => [(t-3600)*1000, inches(j)]), 20);
     }
   });
+}
+
+async function loadModels(){
+  const act = R.filter(inRegion);
+  /* NBM is asked for separately so a problem with it cannot take down the other models. */
+  const nbm = loadModelSet(act, [NBM]).catch(() => problems.push("NBM"));
+  await loadModelSet(act, MODELS.map(m=>m[0]).filter(k => k !== NBM));
+  await nbm;
 }
 
 function nwsHours(values, uom){

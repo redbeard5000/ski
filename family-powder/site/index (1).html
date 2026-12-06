@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Family Powder</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Powder">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#101828;--mute:#5b6577;--line:#dde2ea;--snow:#2a78d6;--soft:#e8f1fc;--good:#0b7a3b;--goodbg:#e3f5ea;--warn:#8a5300;--warnbg:#fff0d6}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#171b22;--ink:#eef1f6;--mute:#9aa4b5;--line:#2a313d;--snow:#3987e5;--soft:#182a42;--good:#6fdc9b;--goodbg:#11301f;--warn:#ffc266;--warnbg:#362708}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif}
+[hidden]{display:none!important}
+main{max-width:720px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(40px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:22px;margin:0}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:22px 0 8px}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer}
+button[aria-pressed=true]{background:var(--snow);border-color:var(--snow);color:#fff}
+.sub,.small{color:var(--mute);font-size:12.5px}
+.banner{margin:12px 0;padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.banner.on{background:var(--soft);border-color:var(--snow)}
+.days{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+.days button{flex:0 0 auto;min-width:58px;text-align:center;line-height:1.2}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px}
+.controls input{width:52px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.card.pow{border:2px solid var(--snow)}
+.head{all:unset;display:block;width:100%;box-sizing:border-box;padding:12px;cursor:pointer}
+.head:focus-visible{outline:2px solid var(--snow);outline-offset:-2px}
+.top{display:flex;justify-content:space-between;gap:10px}
+.name{font-size:17px;font-weight:650}
+.top>div:last-child{flex:0 0 auto;text-align:right;white-space:nowrap}
+.big{font-size:28px;font-weight:700;text-align:right;line-height:1.05;white-space:nowrap}
+.badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.badge{font-size:11.5px;padding:2px 7px;border-radius:99px;background:var(--goodbg);color:var(--good)}
+.badge.no{background:var(--warnbg);color:var(--warn)}
+.big.meas{color:var(--good)}.big.est{color:var(--mute)}
+.tag{display:inline-block;font-size:10.5px;font-weight:650;letter-spacing:.04em;padding:1px 6px;border-radius:99px;background:var(--soft);color:var(--snow)}
+.tag.meas{background:var(--goodbg);color:var(--good)}.tag.est{background:var(--line);color:var(--mute)}
+.sofar{color:var(--good);font-weight:600}
+.bars{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin-top:10px;align-items:end}
+.col{text-align:center;font-size:11px;color:var(--mute);border-radius:6px;padding:2px 0}
+.col.sel{background:var(--soft);color:var(--ink)}
+.plot{height:36px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.bar{width:70%;background:var(--snow);border-radius:4px 4px 0 0}
+.val{font-variant-numeric:tabular-nums;color:var(--ink);font-size:11px;min-height:15px}
+.detail{padding:0 12px 14px;border-top:1px solid var(--line)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:11.5px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 2px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td.hit{font-weight:700;background:var(--soft)}
+.detail h3{font-size:13px;margin:14px 0 6px}
+.detail p{margin:4px 0}
+a{color:var(--snow)}
+.alert{background:var(--warnbg);color:var(--warn);padding:8px 10px;border-radius:8px;margin-top:8px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1 id="h1">❄ Family Powder</h1><div class="sub" id="status">Loading…</div></div>
+  <button id="refresh">Refresh</button>
+</header>
+<div class="banner" id="banner">Checking the forecast…</div>
+<div class="days" id="days" role="group" aria-label="Ski morning"></div>
+<div class="controls">
+  <div><button id="powOnly" aria-pressed="false">Powder only</button></div>
+  <label class="small">Powder day at <input id="thresh" type="number" min="1" max="24" step="1" inputmode="numeric"> in or more</label>
+</div>
+<div class="controls" style="margin-top:8px">
+  <label class="small">Any date <input id="date" type="date" min="2026-11-01" max="2027-05-31" style="width:auto"></label>
+  <label class="small">Where <select id="region"><option value="CO">Colorado</option><option value="UT">Utah</option><option value="WY">Wyoming</option><option value="CA">California</option><option value="OR">Oregon</option><option value="NM">New Mexico</option><option value="AZ/NV">Arizona, Nevada</option><option value="all">All</option></select></label>
+  <label class="small">Drive <select id="drive"><option value="0">any</option><option value="120">under 2 h</option><option value="240">under 4 h</option><option value="540">under 9 h</option></select></label>
+  <label class="small live">Sort <select id="sort"><option value="snow">by snow</option><option value="drive">by drive</option></select></label>
+</div>
+<p class="small live"><span class="tag meas">MEASURED</span> by a nearby gauge &nbsp;<span class="tag est">MODEL EST.</span> past, no gauge &nbsp;<span class="tag">FORECAST</span> still to come</p>
+<p class="small live">Each number is snow in the 24 hours ending 6 a.m. that day (what you'd ski at first chair). "Fresh" is the morning that just finished. Forecasts are the middle value of NOAA and the weather models; gauge readings refresh several times each morning. Tap a resort for the breakdown.</p>
+<div id="list"></div>
+<p class="small">Forecasts: <a href="https://www.weather.gov/">NOAA / National Weather Service</a> and <a href="https://open-meteo.com/">Open-Meteo</a> (GFS, ECMWF, GEM, ICON, NBM; CC BY 4.0). Snow depth for GFS, ECMWF, GEM and ICON is this app's estimate from their water totals and air temperature; NOAA and NBM use their own snow ratios. Sensor readings: USDA NRCS SNOTEL, a nearby gauge and not the resort's official report. Not listed because none of your passes reach them (the Ski Utah Passport covers kids in grades 4-6): Alta, Snowbasin, Park City, Powder Mountain, Sundance and Grand Targhee, among others. Your passes also reach places in Idaho, Montana, Washington, Alaska, Texas, the East, Canada and abroad that are not listed. Forecast mornings use Mountain time. Pass rules, ticket prices and parking were checked Dec 3 to 5, 2026. Prices change by date, so confirm before you drive. Drive times are rough estimates.</p>
+</main>
+
+<script type="application/json" id="config">
+{
+ "passportBlackout": [["2026-12-25", "2027-01-01"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]],
+ "resorts": [
+  {"id": "copper", "name": "Copper Mountain", "lat": 39.482, "lon": -106.16, "elev": 3350, "snotel": "415", "gauge": "Copper Mountain", "dad": {"days": 3, "blackout": [["2026-12-18", "2027-01-03"], ["2027-01-15", "2027-01-18"], ["2027-02-12", "2027-02-15"]], "note": "3 Monarch partner days, only while Monarch and Copper are both open"}, "mom": {"note": "Unlimited on Ikon Base"}, "site": "https://www.coppercolorado.com/", "os": "copper", "drive": 100, "adult": 279, "deal": "$99 on select Thursdays", "parking": "Free lots with shuttle; closer lots cost money.", "state": "CO"},
+  {"id": "abasin", "name": "Arapahoe Basin", "lat": 39.634, "lon": -105.871, "elev": 3500, "snotel": "505", "gauge": "Grizzly Peak", "dad": {"days": 3, "note": "3 Monarch partner days; parking reservations may be required"}, "mom": {"note": "Unlimited on Ikon Base"}, "site": "https://www.arapahoebasin.com/", "os": "arapahoebasin", "drive": 90, "adult": 199, "deal": "", "parking": "Free on weekdays. Reservation REQUIRED Sat and Sun, Jan 2 to May 2 (until 1 p.m.).", "state": "CO"},
+  {"id": "winterpark", "name": "Winter Park", "lat": 39.87, "lon": -105.772, "elev": 3250, "snotel": "335", "gauge": "Berthoud Summit", "dad": null, "mom": {"note": "Unlimited on Ikon Base"}, "site": "https://www.winterparkresort.com/", "os": "winterpark", "drive": 95, "adult": 267, "deal": "$89 on select Thursdays in Jan and Feb. Junior 5-12 about $159", "parking": "No reservation. Free lots with shuttle; village garage about $45-55.", "state": "CO"},
+  {"id": "eldora", "name": "Eldora", "lat": 39.937, "lon": -105.59, "elev": 3050, "snotel": "564", "gauge": "Lake Eldora", "dad": null, "mom": {"note": "Unlimited on Ikon Base"}, "site": "https://www.eldora.com/", "os": "eldora", "drive": 45, "adult": 199, "deal": "$99 midweek", "parking": "No reservation. Solo drivers pay on weekends, holidays and powder days; free with 2 or more in the car.", "state": "CO"},
+  {"id": "steamboat", "name": "Steamboat", "lat": 40.445, "lon": -106.765, "elev": 2900, "snotel": "709", "gauge": "Rabbit Ears", "dad": null, "mom": {"days": 5, "blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "5 days on Ikon Base, holiday blackouts"}, "site": "https://www.steamboat.com/", "os": "steamboat", "drive": 200, "adult": 344, "deal": "", "parking": "Paid lots about $15-65. Meadows lot is free with 3 or more in the car, most Mon-Thu, or after 1 p.m.", "state": "CO"},
+  {"id": "snowmass", "name": "Snowmass", "lat": 39.185, "lon": -106.965, "elev": 3200, "snotel": null, "dad": null, "mom": {"days": 5, "blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "5 days on Ikon Base; blackout dates shown are the standard Ikon ones, so confirm for Snowmass"}, "site": "https://www.aspensnowmass.com/", "os": "snowmass", "drive": 220, "adult": 309, "deal": "", "parking": "Paid about $15-63; free at Brush Creek and Buttermilk lots.", "state": "CO"},
+  {"id": "monarch", "name": "Monarch", "lat": 38.51, "lon": -106.335, "elev": 3450, "snotel": "701", "gauge": "Porphyry Creek", "dad": {"note": "Season pass"}, "mom": null, "site": "https://skimonarch.com/", "os": "monarch", "drive": 180, "adult": 129, "deal": "From $69 online. $129 is an online price; window price can be higher", "parking": "Free, first come.", "state": "CO"},
+  {"id": "loveland", "name": "Loveland", "lat": 39.68, "lon": -105.898, "elev": 3600, "snotel": "602", "gauge": "Loveland Basin", "dad": {"days": 3, "note": "3 Monarch partner days"}, "mom": null, "site": "https://skiloveland.com/", "os": "loveland", "drive": 70, "adult": 159, "deal": "From $69 booked ahead", "parking": "Free, first come.", "state": "CO"},
+  {"id": "cooper", "name": "Ski Cooper", "lat": 39.36, "lon": -106.3, "elev": 3450, "snotel": "485", "gauge": "Fremont Pass", "dad": {"days": 3, "note": "3 Monarch partner days"}, "mom": null, "site": "https://www.skicooper.com/", "os": "cooper", "drive": 140, "adult": 99, "deal": "", "parking": "Free, first come.", "state": "CO"},
+  {"id": "powderhorn", "name": "Powderhorn", "lat": 39.065, "lon": -108.15, "elev": 2800, "snotel": "622", "gauge": "Mesa Lakes", "dad": {"days": 3, "blackout": [["2026-12-19", "2027-01-03"], ["2027-01-16", "2027-01-18"], ["2027-02-13", "2027-02-15"]], "note": "3 Monarch partner days"}, "mom": null, "site": "https://www.powderhorn.com/", "os": "powderhorn", "drive": 270, "adult": 129, "deal": "Online $89 Mon-Thu, $99 Fri-Sun outside holidays", "parking": "Free, first come.", "state": "CO"},
+  {"id": "purgatory", "name": "Purgatory", "lat": 37.63, "lon": -107.815, "elev": 3000, "snotel": "780", "gauge": "Spud Mountain", "dad": {"days": 3, "note": "3 Monarch partner days"}, "mom": null, "site": "https://www.purgatory.ski/", "os": "purgatory", "drive": 400, "adult": 95, "deal": "Price varies by date; window price is higher", "parking": "Free, first come.", "state": "CO", "kidsFree": "Free Power Kids pass (age 12 and under at sign-up, proof of age). No blackouts. Not yet on your list: sign up first"},
+  {"id": "sunlight", "name": "Sunlight", "lat": 39.398, "lon": -107.338, "elev": 2800, "snotel": null, "dad": {"days": 3, "note": "3 Monarch partner days"}, "mom": null, "site": "https://sunlightmtn.com/", "os": "sunlight", "drive": 200, "adult": 109, "deal": "From $74 online", "parking": "Free, first come.", "state": "CO"},
+  {"id": "highlands", "name": "Aspen Highlands", "lat": 39.182, "lon": -106.856, "elev": 3100, "snotel": null, "dad": null, "mom": null, "site": "https://www.aspensnowmass.com/", "os": "aspenhighlands", "drive": 225, "adult": 309, "deal": "", "parking": "Paid about $15-63; free at Brush Creek and Buttermilk lots.", "note": "Ikon Base does not include this mountain (Snowmass only).", "state": "CO"},
+  {"id": "aspenmtn", "name": "Aspen Mountain", "lat": 39.186, "lon": -106.818, "elev": 3200, "snotel": null, "dad": null, "mom": null, "site": "https://www.aspensnowmass.com/", "os": "aspenmountain", "drive": 225, "adult": 309, "deal": "", "parking": "Paid about $15-63; free at Brush Creek and Buttermilk lots.", "note": "Ikon Base does not include this mountain (Snowmass only).", "state": "CO"},
+  {"id": "buttermilk", "name": "Buttermilk", "lat": 39.205, "lon": -106.861, "elev": 2800, "snotel": null, "dad": null, "mom": null, "site": "https://www.aspensnowmass.com/", "os": "buttermilk", "drive": 220, "adult": 309, "deal": "", "parking": "Buttermilk lot is free.", "note": "Ikon Base does not include this mountain (Snowmass only).", "state": "CO"},
+  {"id": "echo", "name": "Echo Mountain", "lat": 39.685, "lon": -105.52, "elev": 3200, "snotel": "936", "dad": null, "mom": null, "site": "https://echomntn.com/", "os": "echomountain", "drive": 60, "adult": 109, "deal": "", "parking": "Free, first come.", "gauge": "Echo Lake", "state": "CO"},
+  {"id": "granby", "name": "Granby Ranch", "lat": 40.045, "lon": -105.906, "elev": 2700, "snotel": null, "dad": null, "mom": null, "site": "https://www.granbyranch.com/", "os": "granbyranch", "drive": 110, "adult": 204, "deal": "", "parking": "Free, first come.", "state": "CO"},
+  {"id": "howelsen", "name": "Howelsen Hill", "lat": 40.482, "lon": -106.839, "elev": 2100, "snotel": null, "dad": null, "mom": null, "site": "https://steamboatsprings.net/", "os": "howelsen", "drive": 200, "adult": 55, "deal": "Free skiing on Sundays. Sources disagree: $55 or from $74", "parking": "Not confirmed; check before you go.", "state": "CO"},
+  {"id": "telluride", "name": "Telluride", "lat": 37.937, "lon": -107.846, "elev": 3300, "snotel": null, "dad": null, "mom": null, "site": "https://www.tellurideskiresort.com/", "os": "telluride", "drive": 390, "adult": 325, "deal": "", "parking": "Gondola garage about $15-25; Carhenge lot is free.", "state": "CO"},
+  {"id": "silverton", "name": "Silverton Mountain", "lat": 37.885, "lon": -107.666, "elev": 3500, "snotel": "713", "dad": {"days": 1, "only": [["2027-03-18", "2027-04-11"]], "note": "1 Monarch partner day, unguided season only (about Mar 18 to Apr 11). Experts only; beacon, shovel and probe required"}, "mom": null, "site": "https://silvertonmountain.com/", "os": "silverton", "drive": 390, "adult": 349, "adultSpring": 139, "deal": "$349 is a guided day; late-season unguided days are up to $139", "parking": "Not confirmed; check before you go.", "gauge": "Red Mountain Pass", "kids": false, "note": "Not on the kids' Ski Passport.", "state": "CO"},
+  {"id": "solitude", "name": "Solitude", "state": "UT", "lat": 40.62, "lon": -111.592, "elev": 2800, "snotel": null, "drive": 495, "fly": "SLC", "site": "https://www.solitudemountain.com/", "adult": 199, "deal": "", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": null, "mom": {"note": "Unlimited on Ikon Base"}, "kids": false, "note": "Kids option: Ski Utah Passport (grades 4-6, 3 days per resort, $99, blackouts Nov 27-28, Dec 26-31, Jan 16-17, Feb 13-14)."},
+  {"id": "brighton", "name": "Brighton", "state": "UT", "lat": 40.598, "lon": -111.583, "elev": 2900, "snotel": null, "drive": 495, "fly": "SLC", "site": "https://www.brightonresort.com/", "adult": 195, "deal": "", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": null, "mom": {"days": 5, "blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "5 days on Ikon Base"}, "kids": false, "note": "Kids option: Ski Utah Passport (grades 4-6, 3 days per resort, $99, blackouts Nov 27-28, Dec 26-31, Jan 16-17, Feb 13-14)."},
+  {"id": "snowbird", "name": "Snowbird", "state": "UT", "lat": 40.581, "lon": -111.657, "elev": 3000, "snotel": null, "drive": 500, "fly": "SLC", "site": "https://www.snowbird.com/", "adult": 239, "deal": "", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": null, "mom": {"days": 5, "blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "5 days on Ikon Base (no Alta)"}, "kids": false, "note": "Kids option: Ski Utah Passport (grades 4-6, 3 days per resort, $99, blackouts Nov 27-28, Dec 26-31, Jan 16-17, Feb 13-14)."},
+  {"id": "deervalley", "name": "Deer Valley", "state": "UT", "lat": 40.622, "lon": -111.488, "elev": 2600, "snotel": null, "drive": 470, "fly": "SLC", "site": "https://www.deervalley.com/", "adult": 349, "deal": "", "plabel": "peak listed", "parking": "Free options listed.", "dad": null, "mom": {"days": 3, "blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "3 days on Ikon Base; lift reservation required (added Nov 9)"}, "kids": false, "note": "Kids option: Ski Utah Passport (grades 4-6, 3 days per resort, $99, blackouts Nov 27-28, Dec 26-31, Jan 16-17, Feb 13-14). Skiers only, no snowboards."},
+  {"id": "brianhead", "name": "Brian Head", "state": "UT", "lat": 37.702, "lon": -112.85, "elev": 3100, "snotel": null, "drive": 570, "fly": "LAS or SGU", "site": "https://www.brianhead.com/", "adult": 69, "deal": "", "plabel": "listed in August", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false, "kidsFree": "Free Power Kids pass (age 12 and under at sign-up, proof of age). No blackouts. Not yet on your list: sign up first"},
+  {"id": "nordic", "name": "Nordic Valley", "state": "UT", "lat": 41.31, "lon": -111.865, "elev": 1900, "snotel": null, "drive": 510, "fly": "SLC", "site": "https://www.nordicvalley.ski/", "adult": null, "deal": "Listed from about $12 to $25", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false, "kidsFree": "Free Power Kids pass (age 12 and under at sign-up, proof of age). No blackouts. Not yet on your list: sign up first"},
+  {"id": "jackson", "name": "Jackson Hole", "state": "WY", "lat": 43.588, "lon": -110.828, "elev": 2700, "snotel": null, "drive": 500, "fly": "JAC", "site": "https://www.jacksonhole.com/", "adult": 339, "deal": "", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": null, "mom": null, "kids": false, "note": "Not on Ikon Base. Only the full Ikon Pass includes it, with reservations."},
+  {"id": "snowking", "name": "Snow King", "state": "WY", "lat": 43.474, "lon": -110.76, "elev": 2200, "snotel": null, "drive": 490, "fly": "JAC", "site": "https://snowkingmountain.com/", "adult": 100, "deal": "", "plabel": "listed weekday", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false},
+  {"id": "palisades", "name": "Palisades Tahoe", "state": "CA", "lat": 39.197, "lon": -120.236, "elev": 2500, "snotel": null, "drive": 930, "fly": "RNO", "site": "https://www.palisadestahoe.com/", "adult": 289, "deal": "", "plabel": "peak listed", "parking": "Listed as $0 to $30.", "dad": null, "mom": {"blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "Unlimited on Ikon Base"}, "kids": false},
+  {"id": "mammoth", "name": "Mammoth Mountain", "state": "CA", "lat": 37.651, "lon": -119.037, "elev": 3000, "snotel": null, "drive": 900, "fly": "MMH, BIH or RNO", "site": "https://www.mammothmountain.com/", "adult": 269, "deal": "", "plabel": "peak listed", "parking": "Free general parking listed.", "dad": null, "mom": {"blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "Unlimited on Ikon Base"}, "kids": false},
+  {"id": "june", "name": "June Mountain", "state": "CA", "lat": 37.767, "lon": -119.09, "elev": 2800, "snotel": null, "drive": 900, "fly": "MMH, BIH or RNO", "site": "https://www.junemountain.com/", "adult": null, "deal": "", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": null, "mom": {"blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "Unlimited on Ikon Base"}, "kids": false},
+  {"id": "bigbear", "name": "Big Bear (Snow Summit, Bear Mtn)", "state": "CA", "lat": 34.236, "lon": -116.889, "elev": 2400, "snotel": null, "drive": 870, "fly": "ONT", "site": "https://www.bigbearmountainresort.com/", "adult": 159, "deal": "", "plabel": "listed standard", "parking": "Not checked; see the resort site.", "dad": null, "mom": {"note": "Unlimited on Ikon Base"}, "kids": false},
+  {"id": "snowvalley", "name": "Snow Valley", "state": "CA", "lat": 34.226, "lon": -117.036, "elev": 2200, "snotel": null, "drive": 870, "fly": "ONT", "site": "https://www.snowvalley.com/", "adult": null, "deal": "", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": null, "mom": {"note": "Unlimited on Ikon Base"}, "kids": false},
+  {"id": "sierra", "name": "Sierra-at-Tahoe", "state": "CA", "lat": 38.8, "lon": -120.08, "elev": 2400, "snotel": null, "drive": 960, "fly": "RNO or SMF", "site": "https://www.sierraattahoe.com/", "adult": 150, "deal": "", "plabel": "listed weekday", "parking": "Not checked; see the resort site.", "dad": null, "mom": {"days": 5, "blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "5 days on Ikon Base"}, "kids": false, "kid": 62},
+  {"id": "bachelor", "name": "Mt. Bachelor", "state": "OR", "lat": 44.003, "lon": -121.678, "elev": 2300, "snotel": null, "drive": 1020, "fly": "RDM", "site": "https://www.mtbachelor.com/", "adult": 224, "deal": "Weekdays from $164; advance online from $99", "plabel": "holiday window", "parking": "Not checked; see the resort site.", "dad": null, "mom": {"days": 5, "blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "5 days on Ikon Base"}, "kids": false, "kid": 137},
+  {"id": "willamette", "name": "Willamette Pass", "state": "OR", "lat": 43.596, "lon": -122.039, "elev": 1800, "snotel": null, "drive": 1080, "fly": "EUG or RDM", "site": "https://www.willamettepass.ski/", "adult": null, "deal": "A weekday price of $27 is listed", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false, "kidsFree": "Free Power Kids pass (age 12 and under at sign-up, proof of age). No blackouts. Not yet on your list: sign up first"},
+  {"id": "taos", "name": "Taos Ski Valley", "state": "NM", "lat": 36.596, "lon": -105.454, "elev": 3200, "snotel": null, "drive": 330, "fly": "ABQ", "site": "https://www.skitaos.com/", "adult": 185, "deal": "From $75 bought 72 hours ahead through Dec 10", "plabel": "listed in August", "parking": "Not checked; see the resort site.", "dad": null, "mom": {"days": 5, "blackout": [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]], "note": "5 days on Ikon Base"}, "kids": false},
+  {"id": "redriver", "name": "Red River", "state": "NM", "lat": 36.708, "lon": -105.409, "elev": 2900, "snotel": null, "drive": 330, "fly": "ABQ", "site": "https://redriverskiarea.com/", "adult": 118, "deal": "Online weekday $102", "plabel": "listed weekend", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false, "kid": 79},
+  {"id": "sipapu", "name": "Sipapu", "state": "NM", "lat": 36.153, "lon": -105.548, "elev": 2700, "snotel": null, "drive": 360, "fly": "ABQ", "site": "https://www.sipapu.ski/", "adult": 95, "deal": "From $9 on select advance tickets", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false, "kidsFree": "Free Power Kids pass (age 12 and under at sign-up, proof of age). No blackouts. Not yet on your list: sign up first"},
+  {"id": "pajarito", "name": "Pajarito", "state": "NM", "lat": 35.895, "lon": -106.395, "elev": 2900, "snotel": null, "drive": 390, "fly": "ABQ", "site": "https://www.pajarito.ski/", "adult": null, "deal": "Low advance prices advertised", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false, "kidsFree": "Free Power Kids pass (age 12 and under at sign-up, proof of age). No blackouts. Not yet on your list: sign up first"},
+  {"id": "sandia", "name": "Sandia Peak", "state": "NM", "lat": 35.207, "lon": -106.414, "elev": 2900, "snotel": null, "drive": 420, "fly": "ABQ", "site": "https://sandia.ski/", "adult": null, "deal": "$9 book-ahead tickets announced", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false, "kidsFree": "Free Power Kids pass (age 12 and under at sign-up, proof of age). No blackouts. Not yet on your list: sign up first"},
+  {"id": "snowbowl", "name": "Arizona Snowbowl", "state": "AZ/NV", "lat": 35.331, "lon": -111.711, "elev": 3100, "snotel": null, "drive": 660, "fly": "FLG or PHX", "site": "https://www.snowbowl.ski/", "adult": 69, "deal": "", "plabel": "listed standard", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false, "kidsFree": "Free Power Kids pass (age 12 and under at sign-up, proof of age). No blackouts. Not yet on your list: sign up first"},
+  {"id": "leecanyon", "name": "Lee Canyon", "state": "AZ/NV", "lat": 36.307, "lon": -115.68, "elev": 2800, "snotel": null, "drive": 720, "fly": "LAS", "site": "https://www.leecanyonlv.com/", "adult": null, "deal": "A weekday price of $59 is listed", "plabel": "peak listed", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)"}, "mom": null, "kids": false, "kidsFree": "Free Power Kids pass (age 12 and under at sign-up, proof of age). No blackouts. Not yet on your list: sign up first"},
+  {"id": "diamond", "name": "Diamond Peak", "state": "AZ/NV", "lat": 39.254, "lon": -119.923, "elev": 2200, "snotel": null, "drive": 930, "fly": "RNO", "site": "https://www.diamondpeak.com/", "adult": 160, "deal": "", "plabel": "listed standard", "parking": "Not checked; see the resort site.", "dad": {"days": 3, "note": "3 Monarch partner days (show pass, proof of purchase and photo ID)", "blackout": [["2026-12-19", "2027-01-03"], ["2027-01-16", "2027-01-18"], ["2027-02-13", "2027-02-15"]]}, "mom": null, "kids": false, "kid": 70}
+ ]
+}
+</script>
+<script>
+"use strict";
+const LIVE = true;   /* false = guide only, no live snow */
+const CFG = JSON.parse(document.getElementById("config").textContent);
+const R = CFG.resorts;
+const MODELS = [["gfs_seamless","GFS"],["ecmwf_ifs025","ECMWF"],["gem_seamless","GEM"],["icon_seamless","ICON"],["ncep_nbm_conus","NBM"]];
+const NBM = "ncep_nbm_conus";
+const SOURCES = ["NOAA", ...MODELS.map(m => m[1])];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const denver = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Denver",year:"numeric",month:"2-digit",day:"2-digit"});
+const dayKey = ms => denver.format(new Date(ms));
+const addDays = (k,n) => { const d = new Date(k+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
+const label = (k,opt) => new Date(k+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",...opt});
+
+let data = {}, observed = null, pastDay = null, days = [], selected = null, open = null, powOnly = false, problems = [], maxDrive = 0, region = LIVE ? "CO" : "all", sortBy = LIVE ? "snow" : "drive";
+let threshold = store.get("thresh") || 5;
+
+/* Snow in the hour starting at `ms` counts toward the 6 a.m. report that follows it. */
+const bucketOf = ms => dayKey(ms + 18*3600e3);
+
+function bucketHours(hours, minHours){
+  const sum = {}, n = {};
+  for (const [ms, inches] of hours){
+    if (inches == null) continue;
+    const k = bucketOf(ms);
+    sum[k] = (sum[k]||0) + inches; n[k] = (n[k]||0) + 1;
+  }
+  const out = {};
+  for (const k in sum) if (n[k] >= minHours) out[k] = sum[k];
+  return out;
+}
+
+async function getJSON(url){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(url, {signal: ctl.signal});
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+/* Open-Meteo turns model water into snow at a flat 7 to 1. Re-estimate the ratio from air
+   temperature (Kuchera formula applied to 2 m temperature, held between 5 and 18 to 1). */
+function snowRatio(c){
+  const x = -1.99 - c;
+  return Math.min(18, Math.max(5, 12 + (x < 0 ? 2*x : x)));
+}
+
+async function loadModelSet(act, keys){
+  const q = new URLSearchParams({
+    latitude: act.map(r=>r.lat).join(","), longitude: act.map(r=>r.lon).join(","), elevation: act.map(r=>r.elev).join(","),
+    hourly: "snowfall,temperature_2m", models: keys.join(","), precipitation_unit: "inch",
+    timeformat: "unixtime", timezone: "America/Denver", past_days: 2, forecast_days: 11
+  });
+  const res = await getJSON("https://api.open-meteo.com/v1/forecast?" + q), store_ = data;
+  [].concat(res).forEach((loc,i) => {
+    for (const [key,name] of MODELS.filter(m => keys.includes(m[0]))){
+      /* Field names carry the model name only when more than one model is requested. */
+      const field = f => loc.hourly[f+"_"+key] || (keys.length === 1 ? loc.hourly[f] : null);
+      const vals = field("snowfall"), temps = field("temperature_2m");
+      if (!vals) continue;
+      /* NBM supplies its own snow ratio; the others get the temperature estimate. */
+      const inches = j => vals[j] == null || key === NBM || temps?.[j] == null ? vals[j] : vals[j] * snowRatio(temps[j]) / 7;
+      /* Open-Meteo stamps each hourly total at the END of the hour. */
+      store_[act[i].id].src[name] = bucketHours(loc.hourly.time.map((t,j) => [(t-3600)*1000, inches(j)]), 20);
+    }
+  });
+}
+
+async function loadModels(){
+  const act = R.filter(inRegion);
+  /* NBM is asked for separately so a problem with it cannot take down the other models. */
+  const nbm = loadModelSet(act, [NBM]).catch(() => problems.push("NBM"));
+  await loadModelSet(act, MODELS.map(m=>m[0]).filter(k => k !== NBM));
+  await nbm;
+}
+
+function nwsHours(values, uom){
+  const per = uom && uom.endsWith(":m") ? 39.3701 : 1/25.4;
+  const hours = [];
+  for (const v of values){
+    const [start, dur] = v.validTime.split("/");
+    const m = dur.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?)?$/);
+    if (!m || v.value == null) continue;
+    const n = (+m[1]||0)*24 + (+m[2]||0), t0 = Date.parse(start);
+    for (let h = 0; h < n; h++) hours.push([t0 + h*3600e3, v.value*per/n]);
+  }
+  return hours;
+}
+
+async function loadNWS(r){
+  const d = data[r.id];
+  const pt = await getJSON(`https://api.weather.gov/points/${r.lat.toFixed(4)},${r.lon.toFixed(4)}`);
+  d.forecastUrl = pt.properties.forecast;
+  const grid = await getJSON(pt.properties.forecastGridData);
+  const s = grid.properties.snowfallAmount;
+  const b = bucketHours(nwsHours(s.values, s.uom), 18);
+  const today = dayKey(Date.now());
+  for (const k in b) if (k <= today) delete b[k];   /* NOAA grid is forecast only */
+  d.src.NOAA = b;
+}
+
+function values(id, day){
+  return SOURCES.map(s => data[id].src[s]?.[day]).filter(v => v != null);
+}
+function median(a){
+  if (!a.length) return null;
+  const s = [...a].sort((x,y)=>x-y), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m-1]+s[m])/2;
+}
+/* Gauge readings for the finished window (pastDay) and the running one (days[0]). */
+const gauge = id => observed?.resorts?.[id];
+const night = id => observed?.day === days[0] ? gauge(id)?.night : null;
+function kind(id, day){
+  if (day === pastDay) return night(id) != null ? "meas" : "est";
+  return "fcst";
+}
+const snow = (id, day) => day === pastDay && night(id) != null ? Math.max(0, night(id)) : median(values(id, day));
+const fmt = v => v == null ? "–" : v < 0.1 ? "0" : v < 1 ? v.toFixed(1) : String(Math.round(v));
+const isPowder = v => v != null && v >= threshold;
+
+const inRange = (day, ranges) => (ranges||[]).some(([a,b]) => day >= a && day <= b);
+function access(r, day){
+  const who = [];
+  for (const [key,name] of [["dad","Dad"],["mom","Mom"],["kids","Kids"]]){
+    const p = key !== "kids" ? r[key] : r.kidsFree ? {free:true, note:r.kidsFree} : r.kids === false ? null : {days:4, blackout:CFG.passportBlackout, note:"Ski Passport: 4 days each; validate each visit online first; resorts may add blackouts"};
+    const out = !p, black = !!p && inRange(day, p.blackout), closed = !!p?.only && !inRange(day, p.only);
+    who.push({key, name, p, ok: !out && !black && !closed,
+      why: out ? "needs ticket" : black ? "blacked out" : closed ? "spring only" : p.free ? "free pass, sign up" : p.days ? p.days + (p.days > 1 ? " days" : " day") : "unlimited",
+      note: p?.note || "No pass access, buy a ticket"});
+  }
+  return who;
+}
+function group(r, day){
+  const a = access(r, day);
+  if (!a[2].ok) return 3;
+  return a.filter(w => !w.ok).length;   /* 0, 1 or 2 parents need a ticket */
+}
+const driveText = m => `~${Math.floor(m/60) ? Math.floor(m/60)+" h " : ""}${m%60 ? m%60+" min" : ""}`.trim();
+function costText(r, day){
+  const a = access(r, day), adults = a.filter(w => !w.ok && w.key !== "kids"), kids = !a[2].ok;
+  if (!adults.length && !kids) return "No lift tickets to buy";
+  const parts = [];
+  const who = adults.map(w=>w.name).join(" + ");
+  const price = r.adultSpring && inRange(day, r.dad.only) ? r.adultSpring : r.adult;
+  if (adults.length) parts.push(price ? `~$${adults.length * price} for ${who}` : `${who} (price not found)`);
+  if (kids) parts.push(r.kid ? `~$${2 * r.kid} for 2 kids` : "plus 2 kid tickets (price not found)");
+  return "Tickets: " + parts.join(", ");
+}
+const liftRes = (r, day) => r.id === "deervalley" && access(r, day)[1].ok;
+const reservation = (r, day) => r.id === "abasin" && day >= "2027-01-02" && day <= "2027-05-02" && [0,6].includes(new Date(day+"T12:00:00Z").getUTCDay());
+const short = d => label(d,{month:"short",day:"numeric"});
+const ranges = list => list.map(([a,b]) => a === b ? short(a) : `${short(a)} to ${short(b)}`).join("; ");
+
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+const inRegion = r => region === "all" || r.state === region;
+const usable = r => inRegion(r) && (r.state !== "CO" || (r.kids !== false && !!(r.dad || r.mom)));
+
+function renderBanner(){
+  const hits = [];
+  for (const r of R.filter(usable)) for (const d of days) if (isPowder(snow(r.id,d))) hits.push({r,d,v:snow(r.id,d)});
+  hits.sort((a,b) => a.d.localeCompare(b.d) || b.v - a.v);
+  const b = $("banner");
+  b.replaceChildren();
+  b.classList.toggle("on", hits.length > 0);
+  const have = R.some(r => days.some(d => snow(r.id,d) != null));
+  if (!have){ b.textContent = "No forecast data loaded. Check your connection and tap Refresh."; return; }
+  const fell = R.filter(usable).filter(r => kind(r.id, pastDay) === "meas" && isPowder(snow(r.id, pastDay))).sort((a,c) => snow(c.id,pastDay) - snow(a.id,pastDay));
+  if (fell.length){
+    b.classList.add("on");
+    b.append(el("strong", null, `✅ Measured fresh snow (${threshold}"+)`));
+    for (const r of fell.slice(0,6)){
+      const line = el("div", null, `${r.name} ${fmt(snow(r.id, pastDay))}" (gauge, last finished morning)`);
+      line.onclick = () => { selected = pastDay; open = r.id; render(); document.getElementById("c-"+r.id)?.scrollIntoView({behavior:"smooth"}); };
+      line.style.cursor = "pointer"; b.append(line);
+    }
+  }
+  if (!hits.length){ if (!fell.length) b.textContent = `No ${threshold}"+ mornings in the next 10 days.`; else b.append(el("div","small",`No ${threshold}"+ forecast in the next 10 days.`)); return; }
+  b.append(el("strong", null, `❄ Powder in the forecast (${threshold}"+)`));
+  for (const h of hits.slice(0,6)){
+    const line = el("div", null, `${label(h.d,{weekday:"short",month:"numeric",day:"numeric"})}: ${h.r.name} ${fmt(h.v)}"`);
+    line.onclick = () => { selected = h.d; open = h.r.id; render(); document.getElementById("c-"+h.r.id)?.scrollIntoView({behavior:"smooth"}); };
+    line.style.cursor = "pointer";
+    b.append(line);
+  }
+  if (hits.length > 6) b.append(el("div","small",`+ ${hits.length-6} more`));
+}
+
+function renderDays(){
+  const box = $("days"), x = box.scrollLeft;
+  box.replaceChildren(...[pastDay, ...days].map((d,i) => {
+    const btn = el("button");
+    btn.setAttribute("aria-pressed", d === selected);
+    btn.append(el("div", null, i === 0 ? "Fresh" : d === dayKey(Date.now()) ? "Today" : d === addDays(dayKey(Date.now()),1) ? "Tmrw" : label(d,{weekday:"short"})), el("div","small", label(d,{month:"numeric",day:"numeric"})));
+    if (d === selected) btn.lastChild.style.color = "#fff";
+    btn.onclick = () => { selected = d; render(); };
+    return btn;
+  }));
+  box.scrollLeft = x;
+}
+
+function card(r){
+  const v = snow(r.id, selected), c = el("div", "card" + (isPowder(v) ? " pow" : ""));
+  c.id = "c-"+r.id;
+  const head = el("button","head");
+  head.setAttribute("aria-expanded", open === r.id);
+  const top = el("div","top"), left = el("div"), right = el("div");
+  left.append(el("div","name", r.name));
+  const badges = el("div","badges");
+  for (const w of access(r, selected)) badges.append(el("span", "badge"+(w.ok?"":" no"), `${w.ok?"✓":"✕"} ${w.name}: ${w.why}`));
+  left.append(badges);
+  left.append(el("div","small", `🚗 ${driveText(r.drive)} · ${costText(r, selected)}`));
+  if (reservation(r, selected)) left.append(el("div","small","⚠ Parking reservation required"));
+  if (liftRes(r, selected)) left.append(el("div","small","⚠ Mom needs a lift reservation"));
+  const vals = values(r.id, selected);
+  const k = LIVE ? kind(r.id, selected) : "fcst";
+  if (LIVE){
+    right.append(el("div","big" + (k === "fcst" ? "" : " " + k), v == null ? "–" : fmt(v)+'"'));
+    right.append(el("span","tag" + (k === "fcst" ? "" : " " + k), k === "meas" ? "MEASURED" : k === "est" ? "MODEL EST." : "FORECAST"));
+  }
+  if (k === "meas") right.append(el("div","small", `models said ${fmt(median(vals))}"`));
+  else if (vals.length > 1) right.append(el("div","small", `range ${fmt(Math.min(...vals))}–${fmt(Math.max(...vals))}"`));
+  const g = gauge(r.id);
+  if (LIVE && selected === days[0] && observed?.day === days[0] && g?.sofar != null)
+    right.append(el("div","small sofar", `+${Math.max(0,g.sofar)}" so far (${g.time})`));
+  if (isPowder(v)) right.append(el("div","small", k === "fcst" ? "❄ POWDER" : "❄ POWDER FELL"));
+  else if (k === "fcst" && vals.some(isPowder)) right.append(el("div","small","possible powder"));
+  top.append(left, right);
+  head.append(top);
+
+  const obs = gauge(r.id);
+  if (obs) head.append(el("div","small", `${r.gauge} sensor: ${obs.change24 > 0 ? "+" : ""}${obs.change24}" depth in last 24h, ${obs.depth}" total (read ${obs.time}). Gauges read depth, so settling can make them run low.`));
+
+  const bars = el("div","bars");
+  const max = Math.max(threshold, ...R.filter(inRegion).flatMap(x => days.map(d => snow(x.id,d) || 0)));
+  for (const d of days){
+    const n = snow(r.id,d), col = el("div","col"+(d===selected?" sel":"")), plot = el("div","plot");
+    if (n >= 0.1){ const bar = el("div","bar"); bar.style.height = Math.max(2, n/max*34)+"px"; plot.append(bar); }
+    col.title = `${label(d,{weekday:"short",month:"short",day:"numeric"})}: ${fmt(n)}"`;
+    col.append(el("div","val", fmt(n)), plot, el("div", null, label(d,{weekday:"narrow"})));
+    bars.append(col);
+  }
+  if (LIVE) head.append(bars);
+  head.onclick = () => { open = open === r.id ? null : r.id; render(); };
+  c.append(head);
+  if (open === r.id) c.append(detail(r));
+  return c;
+}
+
+function detail(r){
+  const d = data[r.id], box = el("div","detail");
+  for (const a of d.alerts || []) box.append(el("div","alert", "⚠ NOAA: " + a));
+  const para = (head, text) => { const p = el("p"); p.append(el("strong", null, head + ": "), document.createTextNode(text)); box.append(p); };
+
+  box.append(el("h3", null, "Who's covered on " + short(selected)));
+  for (const w of access(r, selected)){
+    para(w.name, `${w.ok ? (w.p.free ? "free, once signed up" : "covered") : w.why}. ${w.note}.`);
+    if (w.p?.blackout) box.append(el("p","small", "Blackouts: " + ranges(w.p.blackout)));
+    else if (w.p && !w.p.only) box.append(el("p","small", "No blackout dates listed."));
+  }
+  if (r.note) box.append(el("p","small", r.note));
+
+  box.append(el("h3", null, "Cost, parking, drive"));
+  para("That day", costText(r, selected));
+  para("Adult ticket", (r.adult ? `about $${r.adult} (${r.plabel || "peak listed"})` : "no current price found") + (r.deal ? ". " + r.deal : ""));
+  para("Lift reservation", r.id === "deervalley" ? "REQUIRED for Mom on Ikon Base." : "none found." + (r.state === "CO" ? " Kids still validate each passport visit online." : ""));
+  para("Parking", r.parking);
+  para("Drive from Boulder", driveText(r.drive) + " on dry roads with no ski traffic (rough estimate)" + (r.fly ? ". Or fly to " + r.fly : ""));
+  const go = el("a", null, "Live drive time in Google Maps");
+  go.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(r.name + " ski area " + r.state.split("/")[0]); go.target = "_blank"; go.rel = "noopener";
+  box.append(go);
+
+  if (LIVE){
+  box.append(el("h3", null, "Source by source (inches)"));
+  const wrap = el("div","scroll"), t = el("table"), hr = t.insertRow();
+  for (const h of ["Morning", ...SOURCES, "Middle"]) hr.append(el("th", null, h));
+  for (const day of days){
+    const row = t.insertRow();
+    row.insertCell().textContent = label(day,{weekday:"short",day:"numeric"});
+    for (const n of [...SOURCES.map(s => d.src[s]?.[day]), snow(r.id,day)]){
+      const cell = row.insertCell();
+      cell.textContent = fmt(n);
+      if (isPowder(n)) cell.className = "hit";
+    }
+  }
+  wrap.append(t); box.append(wrap);
+  box.append(el("p","small","– means that source doesn't reach that day. NOAA covers about 3 days. Past about 5 days, treat any number as a hint."));
+
+  box.append(el("h3", null, "NOAA written forecast"));
+  const txt = el("div"); box.append(txt);
+  const show = () => {
+    txt.replaceChildren(...(d.text || []).slice(0,6).map(p => { const e = el("p"); e.append(el("strong",null,p.name+": "), document.createTextNode(p.detailedForecast)); return e; }));
+    if (!d.text?.length) txt.textContent = "Not available right now.";
+  };
+  if (d.text) show();
+  else if (d.forecastUrl){
+    txt.textContent = "Loading…";
+    getJSON(d.forecastUrl).then(j => { d.text = j.properties.periods; show(); }).catch(() => { txt.textContent = "Not available right now."; });
+  } else show();
+
+  }
+
+  box.append(el("h3", null, "Check before you go"));
+  const links = [["Resort site (official snow report)", r.site],
+    ["OpenSnow", `https://opensnow.com/location/${r.os}/snow-summary`],
+    ["NOAA point forecast", `https://forecast.weather.gov/MapClick.php?lat=${r.lat}&lon=${r.lon}`],
+    ["Colorado Ski Country snow report", "https://www.coloradoski.com/snow-report/"],
+    ["COtrip road conditions", "https://www.cotrip.org/"]];
+  for (const [name,href] of links.filter(([n]) => r.state === "CO" || !/OpenSnow|Colorado|COtrip/.test(n))){
+    const p = el("p"), a = el("a", null, name);
+    a.href = href; a.target = "_blank"; a.rel = "noopener";
+    p.append(a); box.append(p);
+  }
+  return box;
+}
+
+function render(){
+  if (LIVE){ renderBanner(); renderDays(); }
+  $("date").value = selected;
+  const list = $("list");
+  list.replaceChildren();
+  const titles = ["All four on pass", "One parent needs a ticket", "Both parents need tickets", "Kids need tickets"];
+  for (let g = 0; g < 4; g++){
+    const rs = R.filter(r => inRegion(r) && group(r, selected) === g && (!powOnly || isPowder(snow(r.id, selected))) && (!maxDrive || r.drive <= maxDrive))
+      .sort((a,b) => (sortBy === "snow" && (snow(b.id,selected) ?? -1) - (snow(a.id,selected) ?? -1)) || a.drive - b.drive);
+    if (!rs.length) continue;
+    list.append(el("h2", null, `${titles[g]} (${rs.length})`), ...rs.map(card));
+  }
+  if (!list.children.length) list.append(el("p", null, "No resort matches those filters."));
+}
+
+async function load(){
+  $("status").textContent = "Loading…";
+  const today = dayKey(Date.now());
+  /* The window ending 6 a.m. that is still running; the one before it is finished and measured. */
+  const running = bucketOf(Date.now());
+  days = Array.from({length:10}, (_,i) => addDays(running,i));
+  pastDay = addDays(running, -1);
+  if (!selected) selected = days[0];
+  data = Object.fromEntries(R.map(r => [r.id, {src:{}}]));
+  problems = []; observed = null;
+  render();
+  $("banner").textContent = "Checking the forecast…";
+  const jobs = [
+    loadModels().catch(() => problems.push("weather models")),
+    Promise.allSettled(R.filter(inRegion).map(loadNWS)).then(res => { const bad = res.filter(x => x.status === "rejected").length; if (bad) problems.push(`NOAA (${bad} of ${res.length})`); }),
+    getJSON("data/observed.json?" + Date.now()).then(j => {
+      /* Ignore a stale file so old snow never reads as new. */
+      if (Date.now() - Date.parse(j.generated) < 18*3600e3) observed = j;   /* the 6 a.m. window is checked per use */
+    }).catch(() => {})
+  ];
+  await Promise.all(jobs);
+  $("status").textContent = "Updated " + new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) + (problems.length ? " · couldn't load " + problems.join(", ") : "");
+  render();
+  Promise.allSettled(R.filter(inRegion).map(async r => {
+    const j = await getJSON(`https://api.weather.gov/alerts/active?point=${r.lat},${r.lon}`);
+    data[r.id].alerts = j.features.map(f => f.properties.headline).filter(Boolean);
+  })).then(() => { if (open) render(); });
+}
+
+$("date").onchange = e => { if (e.target.value){ selected = e.target.value; render(); } };
+$("region").value = region;
+$("region").onchange = e => { region = e.target.value; open = null; if (LIVE) load(); else render(); };
+$("drive").onchange = e => { maxDrive = +e.target.value; render(); };
+$("sort").onchange = e => { sortBy = e.target.value; render(); };
+$("thresh").value = threshold;
+$("thresh").onchange = e => { threshold = Math.max(1, +e.target.value || 5); e.target.value = threshold; store.set("thresh", threshold); render(); };
+$("powOnly").onclick = e => { powOnly = !powOnly; e.target.setAttribute("aria-pressed", powOnly); render(); };
+$("refresh").onclick = load;
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoad > 30*60e3){ lastLoad = Date.now(); load(); } });
+let lastLoad = Date.now();
+if (LIVE) load();
+else {
+  selected = dayKey(Date.now()); days = [];
+  data = Object.fromEntries(R.map(r => [r.id, {src:{}}]));
+  for (const id of ["status","banner","days","refresh"]) $(id).hidden = true;
+  document.querySelectorAll(".live, #powOnly, #thresh").forEach(e => (e.closest("label") || e).hidden = true);
+  render();
+}
+</script>
+</body>
+</html>

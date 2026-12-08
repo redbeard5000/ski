@@ -9,54 +9,81 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Powder">
 <style>
-:root{--bg:#f3f5f8;--card:#fff;--ink:#101828;--mute:#5b6577;--line:#dde2ea;--snow:#2a78d6;--soft:#e8f1fc;--good:#0b7a3b;--goodbg:#e3f5ea;--warn:#8a5300;--warnbg:#fff0d6}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#171b22;--ink:#eef1f6;--mute:#9aa4b5;--line:#2a313d;--snow:#3987e5;--soft:#182a42;--good:#6fdc9b;--goodbg:#11301f;--warn:#ffc266;--warnbg:#362708}}
+:root{--bg:#f4f6fa;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e3e8f0;--snow:#2563eb;--soft:#eef4ff;--good:#0b7a3b;--goodbg:#e3f5ea;--warn:#8a5300;--warnbg:#fff0d6;
+ --t1bg:#e4effc;--t1fg:#2a6bb8;--t2bg:#cfe3fb;--t2fg:#16498f;--t1:#a9c9f1;--t2:#5b97e6;--t3:#6a4ee0;--t4:linear-gradient(135deg,#7c3aed,#d6249f);--t5:linear-gradient(135deg,#d6249f,#f97316);--shadow:0 1px 2px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0f16;--card:#141a23;--ink:#eef2f8;--mute:#93a0b4;--line:#242d3b;--snow:#5b9bff;--soft:#16233a;--good:#6fdc9b;--goodbg:#10301f;--warn:#ffc266;--warnbg:#362708;
+ --t1bg:#17283f;--t1fg:#8fb8ee;--t2bg:#1c3a63;--t2fg:#a9cbf6;--t1:#335a8c;--t2:#4a86dc;--shadow:0 1px 2px rgba(0,0,0,.4)}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-main{max-width:720px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(40px + env(safe-area-inset-bottom))}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px}
-h1{font-size:22px;margin:0}
-h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:22px 0 8px}
+main{max-width:640px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(40px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+h1{font-size:20px;margin:0;letter-spacing:-.01em}
+h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);margin:20px 2px 8px;font-weight:650}
 button,input{font:inherit;color:inherit}
-button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer}
-button[aria-pressed=true]{background:var(--snow);border-color:var(--snow);color:#fff}
+button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .sub,.small{color:var(--mute);font-size:12.5px}
-.banner{margin:12px 0;padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-.joel{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:14px;line-height:1.35}
-.joel[hidden]{display:none}
-.joel b{font-weight:650}
-.banner.on{background:var(--soft);border-color:var(--snow)}
-.days{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
-.days button{flex:0 0 auto;min-width:58px;text-align:center;line-height:1.2}
-.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px}
+#refresh{width:34px;height:34px;padding:0;font-size:17px;line-height:1}
+.story{margin:0 0 12px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,var(--soft),var(--card));border:1px solid var(--line);box-shadow:var(--shadow);font-size:15px;line-height:1.4}
+.story .k{font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--snow);margin-bottom:3px}
+.story p{margin:0}
+.story .j{margin-top:6px;font-size:12.5px;color:var(--mute)}
+.days{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.days button{flex:0 0 auto;min-width:56px;text-align:center;line-height:1.15;border-radius:14px;padding:6px 8px;position:relative}
+.days button .small{font-size:11px}
+.days button.pastday::after{content:"";position:absolute;top:5px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--good)}
+.days button[aria-pressed=true] .small{color:inherit;opacity:.8}
+.filters{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.filters select{flex:1 1 0;min-width:0}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 10px}
+.more{margin-top:6px}
+.more summary{cursor:pointer;color:var(--mute);font-size:12.5px;padding:4px 2px;list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:" ▾"}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
 .controls input{width:52px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
-.card.pow{border:2px solid var(--snow)}
-.head{all:unset;display:block;width:100%;box-sizing:border-box;padding:12px;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden;box-shadow:var(--shadow)}
+.card.t1{border-left-color:var(--t1)}.card.t2{border-left-color:var(--t2)}.card.t3{border-left-color:#6a4ee0}
+.card.t4{border-left-color:#a02ee0}.card.t5{border-left-color:#f0502a}
+.card.pow{background:linear-gradient(180deg,var(--card) 60%,var(--soft))}
+.head{all:unset;display:block;width:100%;box-sizing:border-box;padding:12px 12px 10px;cursor:pointer}
 .head:focus-visible{outline:2px solid var(--snow);outline-offset:-2px}
-.top{display:flex;justify-content:space-between;gap:10px}
-.name{font-size:17px;font-weight:650}
-.top>div:last-child{flex:0 0 auto;text-align:right;white-space:nowrap}
-.big{font-size:28px;font-weight:700;text-align:right;line-height:1.05;white-space:nowrap}
-.badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.badge{font-size:11.5px;padding:2px 7px;border-radius:99px;background:var(--goodbg);color:var(--good)}
-.badge.no{background:var(--warnbg);color:var(--warn)}
-.big.meas{color:var(--good)}.big.est{color:var(--mute)}
-.tag{display:inline-block;font-size:10.5px;font-weight:650;letter-spacing:.04em;padding:1px 6px;border-radius:99px;background:var(--soft);color:var(--snow)}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.name{font-size:16.5px;font-weight:680;letter-spacing:-.01em}
+.rank{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:var(--line);color:var(--mute);font-size:11px;font-weight:700;margin-right:6px;vertical-align:1px}
+.stats{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:3px;font-size:13px;color:var(--mute);align-items:center}
+.stats b{color:var(--ink);font-weight:680}
+.meter{display:inline-block;width:34px;height:5px;border-radius:3px;background:var(--line);vertical-align:middle;margin-left:5px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px;background:var(--good)}
+.meter.low i{background:#e0a020}
+.meta{margin-top:2px;font-size:12.5px;color:var(--mute)}
+.right{flex:0 0 auto;text-align:right;white-space:nowrap}
+.chip{display:inline-block;min-width:54px;padding:3px 10px 4px;border-radius:13px;font-size:26px;font-weight:760;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums}
+.chip.t0{background:transparent;color:var(--mute);font-weight:600}
+.chip.t1{background:var(--t1bg);color:var(--t1fg)}
+.chip.t2{background:var(--t2bg);color:var(--t2fg)}
+.chip.t3{background:var(--t3);color:#fff}
+.chip.t4{background:var(--t4);color:#fff}
+.chip.t5{background:var(--t5);color:#fff;box-shadow:0 0 0 3px rgba(249,115,22,.22)}
+.chip.est{opacity:.72}
+.tag{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:1px 6px;border-radius:99px;background:var(--soft);color:var(--snow);margin-top:3px}
 .tag.meas{background:var(--goodbg);color:var(--good)}.tag.est{background:var(--line);color:var(--mute)}
 .sofar{color:var(--good);font-weight:600}
+.badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.badge{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--goodbg);color:var(--good);font-weight:600}
+.badge.no{background:var(--warnbg);color:var(--warn)}
 .bars{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;margin-top:10px;align-items:end}
-.col{text-align:center;font-size:10.5px;color:var(--mute);border-radius:6px;padding:2px 0}
+.col{text-align:center;font-size:10px;color:var(--mute);border-radius:7px;padding:2px 0}
 .col.sel{background:var(--soft);color:var(--ink)}
-.days button.pastday{border-bottom:3px solid var(--good)}
-.col.past .val{color:var(--good);font-weight:600}
-.bar.meas{background:var(--good)}.bar.est{background:var(--mute)}
-.plot{height:36px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
-.bar{width:70%;background:var(--snow);border-radius:4px 4px 0 0}
-.val{font-variant-numeric:tabular-nums;color:var(--ink);font-size:11px;min-height:15px}
-.detail{padding:0 12px 14px;border-top:1px solid var(--line)}
+.col.past .val{color:var(--good);font-weight:650}
+.plot{height:34px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.bar{width:68%;border-radius:4px 4px 0 0;background:var(--t1)}
+.bar.t2{background:var(--t2)}.bar.t3{background:var(--t3)}.bar.t4{background:var(--t4)}.bar.t5{background:var(--t5)}
+.bar.est{opacity:.55}
+.val{font-variant-numeric:tabular-nums;color:var(--ink);font-size:10.5px;min-height:14px}
+.detail{padding:0 14px 14px;border-top:1px solid var(--line)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:11.5px;font-variant-numeric:tabular-nums}
 th,td{padding:5px 2px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -65,33 +92,31 @@ td.hit{font-weight:700;background:var(--soft)}
 .detail h3{font-size:13px;margin:14px 0 6px}
 .detail p{margin:4px 0}
 a{color:var(--snow)}
-.alert{background:var(--warnbg);color:var(--warn);padding:8px 10px;border-radius:8px;margin-top:8px;font-size:13px}
+.alert{background:var(--warnbg);color:var(--warn);padding:8px 10px;border-radius:10px;margin-top:8px;font-size:13px}
 </style>
 </head>
 <body>
 <main>
 <header>
   <div><h1 id="h1">❄ Family Powder</h1><div class="sub" id="status">Loading…</div></div>
-  <button id="refresh">Refresh</button>
+  <button id="refresh" aria-label="Refresh">↻</button>
 </header>
-<div class="joel" id="read" hidden></div>
-<div class="joel" id="joel" hidden></div>
-<div class="banner" id="banner">Checking the forecast…</div>
+<div class="story" id="banner">Checking the forecast…</div>
 <div class="days" id="days" role="group" aria-label="Ski morning"></div>
-<div class="controls">
-  <div><button id="powOnly" aria-pressed="false">Powder only</button></div>
-  <label class="small">Powder day at <input id="thresh" type="number" min="1" max="24" step="1" inputmode="numeric"> in or more</label>
+<div class="filters">
+  <label class="live" style="display:contents"><select id="sort" aria-label="Sort"><option value="all">Most snow</option><option value="snow">Snow by pass</option><option value="drive">Closest</option></select></label>
+  <label style="display:contents"><select id="region" aria-label="Where"><option value="CO">Colorado</option><option value="UT">Utah</option><option value="WY">Wyoming</option><option value="CA">California</option><option value="OR">Oregon</option><option value="NM">New Mexico</option><option value="AZ/NV">Arizona, Nevada</option><option value="all">All states</option></select></label>
+  <button id="powOnly" aria-pressed="false">❄ Powder</button>
 </div>
-<div class="controls" style="margin-top:8px">
-  <label class="small">Any date <input id="date" type="date" min="2026-11-01" max="2027-05-31" style="width:auto"></label>
-  <label class="small">Where <select id="region"><option value="CO">Colorado</option><option value="UT">Utah</option><option value="WY">Wyoming</option><option value="CA">California</option><option value="OR">Oregon</option><option value="NM">New Mexico</option><option value="AZ/NV">Arizona, Nevada</option><option value="all">All</option></select></label>
-  <label class="small">Drive <select id="drive"><option value="0">any</option><option value="120">under 2 h</option><option value="240">under 4 h</option><option value="540">under 9 h</option></select></label>
-  <label class="small live">Sort <select id="sort"><option value="all">snow, all resorts ranked</option><option value="snow">snow, grouped by passes</option><option value="drive">drive time</option></select></label>
-</div>
-<p class="small live"><span class="tag meas">MEASURED</span> by a nearby gauge &nbsp;<span class="tag est">MODEL EST.</span> past, no gauge &nbsp;<span class="tag">FORECAST</span> still to come</p>
-<p class="small live">Each tab is the snow in the 24 hours ending 6 a.m. that morning (what you'd ski at first chair). Green-underlined tabs already happened: the 3 latest mornings show gauge readings, or the models' best estimate where a resort has no gauge. Later tabs are forecasts. Forecasts are the middle value of NOAA and the weather models; gauge readings refresh several times each morning. Tap a resort for the breakdown.</p>
+<details class="more"><summary>More filters</summary>
+  <div class="controls">
+    <label class="small">Drive <select id="drive"><option value="0">any</option><option value="120">under 2 h</option><option value="240">under 4 h</option><option value="540">under 9 h</option></select></label>
+    <label class="small">Powder day at <input id="thresh" type="number" min="1" max="24" step="1" inputmode="numeric"> in or more</label>
+    <label class="small">Any date <input id="date" type="date" min="2026-11-01" max="2027-05-31" style="width:auto"></label>
+  </div>
+</details>
 <div id="list"></div>
-<p class="small">Forecasts: <a href="https://www.weather.gov/">NOAA / National Weather Service</a> and <a href="https://open-meteo.com/">Open-Meteo</a> (GFS, ECMWF, GEM, ICON, NBM; CC BY 4.0). Snow depth for GFS, ECMWF, GEM and ICON is this app's estimate from their water totals and air temperature; NOAA and NBM use their own snow ratios. Sensor readings: USDA NRCS SNOTEL, a nearby gauge and not the resort's official report. Not listed because none of your passes reach them (the Ski Utah Passport covers kids in grades 4-6): Alta, Snowbasin, Park City, Powder Mountain, Sundance and Grand Targhee, among others. Your passes also reach places in Idaho, Montana, Washington, Alaska, Texas, the East, Canada and abroad that are not listed. Forecast mornings use Mountain time. Pass rules, ticket prices and parking were checked Dec 3 to 5, 2026. Prices change by date, so confirm before you drive. Drive times are rough estimates.</p>
+<p class="small">Forecasts: <a href="https://www.weather.gov/">NOAA / National Weather Service</a> and <a href="https://open-meteo.com/">Open-Meteo</a> (GFS, ECMWF, GEM, ICON, NBM; CC BY 4.0). Snow depth for GFS, ECMWF, GEM and ICON is this app's estimate from their water totals and air temperature; NOAA and NBM use their own snow ratios. Base depth, lifts open and 3-day snowfall: resort reports as listed on <a href="https://www.onthesnow.com/">OnTheSnow</a>. Storm story: our own numbers plus <a href="https://opensnow.com/dailysnow/colorado">Joel Gratz at OpenSnow</a>. Sensor readings: USDA NRCS SNOTEL, a nearby gauge and not the resort's official report. Not listed because none of your passes reach them (the Ski Utah Passport covers kids in grades 4-6): Alta, Snowbasin, Park City, Powder Mountain, Sundance and Grand Targhee, among others. Your passes also reach places in Idaho, Montana, Washington, Alaska, Texas, the East, Canada and abroad that are not listed. Forecast mornings use Mountain time. Pass rules, ticket prices and parking were checked Dec 3 to 5, 2026. Prices change by date, so confirm before you drive. Drive times are rough estimates.</p>
 </main>
 
 <script type="application/json" id="config">
@@ -163,7 +188,7 @@ const dayKey = ms => denver.format(new Date(ms));
 const addDays = (k,n) => { const d = new Date(k+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
 const label = (k,opt) => new Date(k+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",...opt});
 
-let data = {}, observed = null, pastDay = null, pastDays = [], days = [], selected = null, open = null, powOnly = false, problems = [], maxDrive = 0, region = LIVE ? "CO" : "all", sortBy = LIVE ? "all" : "drive";
+let data = {}, observed = null, storyData = null, cond = null, pastDay = null, pastDays = [], days = [], selected = null, open = null, powOnly = false, problems = [], maxDrive = 0, region = LIVE ? "CO" : "all", sortBy = LIVE ? "all" : "drive";
 let threshold = store.get("thresh") || 5;
 
 /* Snow in the hour starting at `ms` counts toward the 6 a.m. report that follows it. */
@@ -267,6 +292,8 @@ function kind(id, day){
   return "fcst";
 }
 const snow = (id, day) => pastDays.includes(day) && meas(id, day) != null ? Math.max(0, meas(id, day)) : median(values(id, day));
+const tier = n => n == null ? 0 : n >= 12 ? 5 : n >= 8 ? 4 : n >= 5 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0;
+const cnd = id => cond?.resorts?.[id];
 const fmt = v => v == null ? "–" : v < 0.1 ? "0" : v < 1 ? v.toFixed(1) : String(Math.round(v));
 const isPowder = v => v != null && v >= threshold;
 
@@ -314,43 +341,43 @@ const inRegion = r => region === "all" || r.state === region;
 const usable = r => inRegion(r) && (r.state !== "CO" || (r.kids !== false && !!(r.dad || r.mom)));
 
 function renderBanner(){
-  const hits = [];
-  for (const r of R.filter(usable)) for (const d of days) if (isPowder(snow(r.id,d))) hits.push({r,d,v:snow(r.id,d)});
-  hits.sort((a,b) => a.d.localeCompare(b.d) || b.v - a.v);
   const b = $("banner");
   b.replaceChildren();
-  b.classList.toggle("on", hits.length > 0);
   const have = R.some(r => days.some(d => snow(r.id,d) != null));
   if (!have){ b.textContent = "No forecast data loaded. Check your connection and tap Refresh."; return; }
-  const fell = R.filter(usable).filter(r => kind(r.id, pastDay) === "meas" && isPowder(snow(r.id, pastDay))).sort((a,c) => snow(c.id,pastDay) - snow(a.id,pastDay));
-  if (fell.length){
-    b.classList.add("on");
-    b.append(el("strong", null, `✅ Measured fresh snow (${threshold}"+)`));
-    for (const r of fell.slice(0,6)){
-      const line = el("div", null, `${r.name} ${fmt(snow(r.id, pastDay))}" (gauge, last finished morning)`);
-      line.onclick = () => { selected = pastDay; open = r.id; render(); document.getElementById("c-"+r.id)?.scrollIntoView({behavior:"smooth"}); };
-      line.style.cursor = "pointer"; b.append(line);
+  b.append(el("div","k","THE STORM STORY"));
+  const todayStr = dayKey(Date.now());
+  if (storyData?.text && storyData.date === todayStr){
+    b.append(el("p", null, storyData.text));
+    const j = storyData.joel;
+    if (j?.url){
+      const line = el("div","j");
+      if (!storyData.blended && j.headline) line.append(document.createTextNode(`Joel Gratz, OpenSnow: “${j.headline}” `));
+      const a = el("a", null, storyData.blended ? "Joel's full Colorado forecast ›" : "Read it ›");
+      a.href = j.url; a.target = "_blank"; a.rel = "noopener";
+      line.append(a); b.append(line);
     }
+    return;
   }
-  if (!hits.length){ if (!fell.length) b.textContent = `No ${threshold}"+ mornings in the next 10 days.`; else b.append(el("div","small",`No ${threshold}"+ forecast in the next 10 days.`)); return; }
-  b.append(el("strong", null, `❄ Powder in the forecast (${threshold}"+)`));
-  for (const h of hits.slice(0,6)){
-    const line = el("div", null, `${label(h.d,{weekday:"short",month:"numeric",day:"numeric"})}: ${h.r.name} ${fmt(h.v)}"`);
-    line.onclick = () => { selected = h.d; open = h.r.id; render(); document.getElementById("c-"+h.r.id)?.scrollIntoView({behavior:"smooth"}); };
-    line.style.cursor = "pointer";
-    b.append(line);
-  }
-  if (hits.length > 6) b.append(el("div","small",`+ ${hits.length-6} more`));
+  /* No written summary yet today: say the plain facts from the numbers on screen. */
+  const hits = [];
+  for (const r of R.filter(usable)) for (const d of days) if (isPowder(snow(r.id,d))) hits.push({r,d,v:snow(r.id,d)});
+  hits.sort((a,c) => a.d.localeCompare(c.d) || c.v - a.v);
+  const fell = R.filter(usable).filter(r => kind(r.id, pastDay) === "meas" && isPowder(snow(r.id, pastDay))).sort((a,c) => snow(c.id,pastDay) - snow(a.id,pastDay));
+  const bits = [];
+  if (fell.length) bits.push(`${fell[0].name} measured ${fmt(snow(fell[0].id,pastDay))}" at the gauge last morning.`);
+  if (hits.length){
+    const f = hits[0], same = hits.filter(h => h.d === f.d).length;
+    bits.push(`Next ${threshold}"+ morning: ${label(f.d,{weekday:"short",month:"numeric",day:"numeric"})}, ${f.r.name} about ${fmt(f.v)}"${same > 1 ? ` (${same} resorts)` : ""}.`);
+  } else bits.push(`No ${threshold}"+ mornings in the next 10 days.`);
+  b.append(el("p", null, bits.join(" ")));
 }
-
-/* Every tab is the snow that fell in the 24 hours ending 6 a.m. that morning. Green tabs already happened. */
 function renderDays(){
   const box = $("days"), x = box.scrollLeft;
   box.replaceChildren(...[...pastDays, ...days].map(d => {
     const btn = el("button", pastDays.includes(d) ? "pastday" : "");
     btn.setAttribute("aria-pressed", d === selected);
     btn.append(el("div", null, label(d,{weekday:"short"}) + " AM"), el("div","small", label(d,{month:"numeric",day:"numeric"}) + (pastDays.includes(d) ? " ✓" : "")));
-    if (d === selected) btn.lastChild.style.color = "#fff";
     btn.onclick = () => { selected = d; render(); };
     return btn;
   }));
@@ -360,43 +387,55 @@ function renderDays(){
 }
 
 function card(r, rank){
-  const v = snow(r.id, selected), c = el("div", "card" + (isPowder(v) ? " pow" : ""));
+  const v = snow(r.id, selected), tr = tier(v), c = el("div", "card t" + tr + (isPowder(v) ? " pow" : ""));
   c.id = "c-"+r.id;
   const head = el("button","head");
   head.setAttribute("aria-expanded", open === r.id);
-  const top = el("div","top"), left = el("div"), right = el("div");
-  left.append(el("div","name", (rank ? rank + ". " : "") + r.name));
+  const top = el("div","top"), left = el("div"), right = el("div","right");
+  const nm = el("div","name");
+  if (rank) nm.append(el("span","rank", String(rank)));
+  nm.append(document.createTextNode(r.name));
+  left.append(nm);
+
+  /* Resort-reported base and lifts, or the nearby gauge's depth when the resort report isn't available. */
+  const cd = cnd(r.id), g = gauge(r.id), stats = el("div","stats");
+  if (LIVE){
+    if (cd?.base != null) { const s1 = el("span"); s1.append(el("b", null, cd.base + '"'), " base"); stats.append(s1); }
+    else if (g?.depth != null) { const s1 = el("span"); s1.title = "Nearby gauge, not the resort's own number"; s1.append(el("b", null, g.depth + '"'), " gauge base"); stats.append(s1); }
+    if (cd?.lifts?.[1]){
+      const s2 = el("span"), m = el("i","meter" + (cd.lifts[0] / cd.lifts[1] < .4 ? " low" : "")), f = el("i");
+      f.style.width = Math.round(cd.lifts[0] / cd.lifts[1] * 100) + "%"; m.append(f);
+      s2.append(el("b", null, `${cd.lifts[0]}/${cd.lifts[1]}`), " lifts", m); stats.append(s2);
+    }
+  }
+  if (stats.children.length) left.append(stats);
+  left.append(el("div","meta", `🚗 ${driveText(r.drive)} · ${costText(r, selected)}`));
   const badges = el("div","badges");
-  for (const w of access(r, selected)) badges.append(el("span", "badge"+(w.ok?"":" no"), `${w.ok?"✓":"✕"} ${w.name}: ${w.why}`));
+  for (const w of access(r, selected)){ const bd = el("span", "badge"+(w.ok?"":" no"), `${w.name} ${w.ok?"✓":"✕"}`); bd.title = w.why || ""; badges.append(bd); }
   left.append(badges);
-  left.append(el("div","small", `🚗 ${driveText(r.drive)} · ${costText(r, selected)}`));
   if (reservation(r, selected)) left.append(el("div","small","⚠ Parking reservation required"));
   if (liftRes(r, selected)) left.append(el("div","small","⚠ Mom needs a lift reservation"));
+
   const vals = values(r.id, selected);
   const k = LIVE ? kind(r.id, selected) : "fcst";
   if (LIVE){
-    right.append(el("div","big" + (k === "fcst" ? "" : " " + k), v == null ? "–" : fmt(v)+'"'));
+    right.append(el("div","chip t" + tr + (k === "est" ? " est" : ""), v == null ? "–" : fmt(v)+'"'));
     right.append(el("span","tag" + (k === "fcst" ? "" : " " + k), k === "meas" ? "MEASURED" : k === "est" ? "MODEL EST." : "FORECAST"));
   }
   if (k === "meas") right.append(el("div","small", `models said ${fmt(median(vals))}"`));
   else if (vals.length > 1) right.append(el("div","small", `range ${fmt(Math.min(...vals))}–${fmt(Math.max(...vals))}"`));
-  const g = gauge(r.id);
   if (LIVE && selected === days[0] && observed?.day === days[0] && g?.sofar != null)
     right.append(el("div","small sofar", `+${Math.max(0,g.sofar)}" so far (${g.time})`));
   if (isPowder(v)) right.append(el("div","small", k === "fcst" ? "❄ POWDER" : "❄ POWDER FELL"));
-  else if (k === "fcst" && vals.some(isPowder)) right.append(el("div","small","possible powder"));
   top.append(left, right);
   head.append(top);
-
-  const obs = gauge(r.id);
-  if (obs) head.append(el("div","small", `${r.gauge} sensor: ${obs.change24 > 0 ? "+" : ""}${obs.change24}" depth in last 24h, ${obs.depth}" total (read ${obs.time}). The gauge sits at one spot, often lower than the resort's summit, so resort-reported totals can run higher.`));
 
   const bars = el("div","bars");
   const all = [...pastDays, ...days];
   const max = Math.max(threshold, ...R.filter(inRegion).flatMap(x => all.map(d => snow(x.id,d) || 0)));
   for (const d of all){
     const n = snow(r.id,d), col = el("div","col"+(d===selected?" sel":"")+(pastDays.includes(d)?" past":"")), plot = el("div","plot");
-    if (n >= 0.1){ const bar = el("div","bar"+(pastDays.includes(d)?" "+kind(r.id,d):"")); bar.style.height = Math.max(2, n/max*34)+"px"; plot.append(bar); }
+    if (n >= 0.1){ const bar = el("div","bar t"+tier(n)+(pastDays.includes(d) && kind(r.id,d) === "est" ? " est" : "")); bar.style.height = Math.max(2, n/max*32)+"px"; plot.append(bar); }
     col.title = `${label(d,{weekday:"short",month:"short",day:"numeric"})}: ${fmt(n)}"`;
     col.append(el("div","val", fmt(n)), plot, el("div", null, label(d,{weekday:"narrow"})));
     bars.append(col);
@@ -407,12 +446,19 @@ function card(r, rank){
   if (open === r.id) c.append(detail(r));
   return c;
 }
-
 function detail(r){
   const d = data[r.id], box = el("div","detail");
   for (const a of d.alerts || []) box.append(el("div","alert", "⚠ NOAA: " + a));
   const para = (head, text) => { const p = el("p"); p.append(el("strong", null, head + ": "), document.createTextNode(text)); box.append(p); };
 
+  if (LIVE){
+    const cd = cnd(r.id), g = gauge(r.id);
+    if (cd || g){
+      box.append(el("h3", null, "On the mountain now"));
+      if (cd) para("Resort report (OnTheSnow)", [cd.base != null ? `${cd.base}" base` : null, cd.lifts?.[1] ? `${cd.lifts[0]} of ${cd.lifts[1]} lifts open` : null, cd.runs?.[1] ? `${cd.runs[0]} of ${cd.runs[1]} runs open` : null, cd.snow3 != null ? `${cd.snow3}" reported over 3 days` : null].filter(Boolean).join(", "));
+      if (g) para(`${r.gauge} gauge`, `${g.change24 > 0 ? "+" : ""}${g.change24}" depth change in 24 h, ${g.depth}" total (read ${g.time}). It sits at one spot, often lower than the summit, so resort-reported snow can run higher.`);
+    }
+  }
   box.append(el("h3", null, "Who's covered on " + short(selected)));
   for (const w of access(r, selected)){
     para(w.name, `${w.ok ? (w.p.free ? "free, once signed up" : "covered") : w.why}. ${w.note}.`);
@@ -497,27 +543,6 @@ function render(){
   if (!list.children.length) list.append(el("p", null, "No resort matches those filters."));
 }
 
-function renderRead(j){
-  const box = $("read");
-  if (!LIVE || !j || !j.text || Date.now() - Date.parse(j.generated) > 40*3600e3){ box.hidden = true; return; }
-  box.replaceChildren(el("b", null, "Today's read: "), document.createTextNode(j.text));
-  box.hidden = false;
-}
-
-function renderJoel(j){
-  const box = $("joel");
-  if (!LIVE || !j || Date.now() - Date.parse(j.generated) > 40*3600e3 || !(j.summary || j.headline)){ box.hidden = true; return; }
-  box.replaceChildren();
-  const when = j.date ? ` (${j.date.replace(/, \d{4}$/, "")})` : "";
-  box.append(el("b", null, "Joel Gratz, OpenSnow" + when + ": "));
-  box.append(document.createTextNode(j.summary || `"${j.headline}"`));
-  box.append(document.createTextNode(" "));
-  const a = el("a", null, j.summary ? "Full forecast" : "Read the full Colorado forecast");
-  a.href = j.url; a.target = "_blank"; a.rel = "noopener";
-  box.append(a);
-  box.hidden = false;
-}
-
 async function load(){
   $("status").textContent = "Loading…";
   const today = dayKey(Date.now());
@@ -529,14 +554,14 @@ async function load(){
   /* Mornings open on the snow that just fell; afternoons open on the next powder morning. */
   if (!selected) selected = new Date().getHours() < 12 ? pastDay : days[0];
   data = Object.fromEntries(R.map(r => [r.id, {src:{}}]));
-  problems = []; observed = null;
+  problems = []; observed = null; storyData = null; cond = null;
   render();
   $("banner").textContent = "Checking the forecast…";
   const jobs = [
     loadModels().catch(() => problems.push("weather models")),
     Promise.allSettled(R.filter(inRegion).map(loadNWS)).then(res => { const bad = res.filter(x => x.status === "rejected").length; if (bad) problems.push(`NOAA (${bad} of ${res.length})`); }),
-    getJSON("data/summary.json?" + Date.now()).then(renderRead).catch(() => {}),
-    getJSON("data/joel.json?" + Date.now()).then(renderJoel).catch(() => {}),
+    getJSON("data/summary.json?" + Date.now()).then(j => { storyData = j; }).catch(() => {}),
+    getJSON("data/conditions.json?" + Date.now()).then(j => { if (Date.now() - Date.parse(j.generated) < 30*3600e3) cond = j; }).catch(() => {}),
     getJSON("data/observed.json?" + Date.now()).then(j => {
       /* Ignore a stale file so old snow never reads as new. */
       if (Date.now() - Date.parse(j.generated) < 18*3600e3) observed = j;   /* the 6 a.m. window is checked per use */

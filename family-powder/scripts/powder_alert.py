@@ -8,6 +8,7 @@ ANTHROPIC_API_KEY (optional: lets the script write a 1-2 sentence summary of the
 import html as htmllib
 import json
 import os
+import time
 import re
 import statistics
 import sys
@@ -225,26 +226,28 @@ def joel_post():
     body = " ".join(body)[:3000]
     when = re.search(r"(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}",
                      " ".join(lines[max(0, i - 8):i + 1]))
-    out = {"generated": datetime.now(timezone.utc).isoformat(), "headline": headline,
-           "date": when.group(0) if when else "", "url": JOEL_URL}
+    return {"headline": headline, "date": when.group(0) if when else "", "url": JOEL_URL, "body": body}
+
+
+def blend(data_text, joel):
+    """With an API key: one 1-2 sentence storm story that folds Joel's outlook into the app's own data read."""
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    if key and body:
-        try:
-            req = urllib.request.Request(
-                "https://api.anthropic.com/v1/messages",
-                data=json.dumps({
-                    "model": "claude-haiku-5-5", "max_tokens": 160,
-                    "messages": [{"role": "user", "content":
-                        "Below is today's Colorado ski forecast summary by Joel Gratz of OpenSnow. Write 1 or 2 plain sentences "
-                        "(under 45 words) in your own words saying where and when the best snow is expected and any notable "
-                        "weather pattern. No quotes, no hype, do not reuse his phrasing. Reply with the sentences only.\n\n" + body}],
-                }).encode(),
-                headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-            with urllib.request.urlopen(req, timeout=40) as r:
-                out["summary"] = json.load(r)["content"][0]["text"].strip()
-        except Exception as e:
-            print("WARNING: summary failed:", e, file=sys.stderr)
-    return out
+    if not key or not joel or not joel.get("body"):
+        return None
+    req = urllib.request.Request(
+        "https://api.anthropic.com/v1/messages",
+        data=json.dumps({
+            "model": "claude-haiku-5-5", "max_tokens": 200,
+            "messages": [{"role": "user", "content":
+                "Write the storm story for a Colorado ski family's weather app in 1 or 2 plain sentences, under 55 words. "
+                "Cover what just fell, whether the storm is lingering or over, where and when the next best snow is, and how "
+                "confident the outlook is. Use the DATA READ as the facts and fold in the forecaster's view where it adds "
+                "something (say 'Joel' once if you use it). Own words only: no quotes, no hype, no emoji. Reply with the "
+                "sentences only.\n\nDATA READ: " + (data_text or "none") + "\n\nFORECASTER'S POST (Joel Gratz, OpenSnow): " + joel["body"]}],
+        }).encode(),
+        headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        return json.load(r)["content"][0]["text"].strip()
 
 
 def read_of_the_day(cfg, forecasts, observed, now):
@@ -295,42 +298,41 @@ def read_of_the_day(cfg, forecasts, observed, now):
         return f'{x:.0f}"' if x >= 1.5 else ('under 1"' if x < 0.5 else 'about 1"')
 
     # ---- sentence 1: what just happened, and is it a fluke ----
-    parts = []
     got = [m for m in meas if m is not None]
     last_m, last_e = meas[-1], est[-1]
     if got:
         series = ", ".join(f"+{max(0, round(m))}\"" for m in got)
         trend = ("building" if len(got) > 1 and got[-1] >= got[0] + 1 else
                  "fading" if len(got) > 1 and got[-1] <= got[0] - 1 else "steady")
-        parts.append(f"Gauges averaged {series} over the last {len(got)} mornings ({trend}{'; the latest is overnight so far' if early else ''})")
+        s1 = f"Gauges read {series} the last {len(got)} mornings ({trend}{'; latest is overnight so far' if early else ''})"
         if last_m is not None and last_e is not None:
             if last_e - last_m >= 2 and last_m < 0.5 * last_e:
-                parts[-1] += f", well under the {last_e:.0f}\" the models estimated, so the latest storm may have underperformed or the gauges ran low"
+                s1 += f", well under the {last_e:.0f}\" the models estimated"
             elif last_m - last_e >= 2 and last_m > 2 * last_e:
-                parts[-1] += f", well over the {last_e:.0f}\" the models estimated, so they underdid it"
-    nxt = have[:2]
-    soon = mean([f["avg"] for f in nxt]) if nxt else None
-    if soon is not None and got:
-        if soon >= 1.5 and last_m is not None and last_m >= 1.5:
-            parts[-1] += f"; the storm is lingering, with about {amt(soon)} more expected over the next two mornings"
-        elif soon < 1 and last_m is not None and last_m >= 2:
-            parts[-1] += "; the storm has moved out"
-    sentence1 = (parts[0] if parts else "No fresh gauge readings today") + "."
+                s1 += f", well over the {last_e:.0f}\" the models estimated"
+        nxt = have[:2]
+        soon = mean([f["avg"] for f in nxt]) if nxt else None
+        if soon is not None and last_m is not None:
+            if soon >= 1.5 and last_m >= 1.5:
+                s1 += f"; storm is lingering, about {amt(soon)} more over the next two mornings"
+            elif soon < 1 and last_m >= 2:
+                s1 += "; storm has moved out"
+        sentence1 = s1 + "."
+    else:
+        sentence1 = "No fresh gauge readings today."
 
     # ---- sentence 2: what is next, and how sure ----
     thr = float(os.environ.get("POWDER_INCHES") or 5)
     best = max(have, key=lambda f: f["avg"]) if have else None
     if best and best["avg"] >= 1.5:
         spread_ratio = (best["spread"] or 0) / (best["avg"] + 0.5)
-        sure = "models agree" if spread_ratio < 0.7 else "models disagree, so treat it as a hint" if spread_ratio > 1.2 else "models partly agree"
-        lead = (best["d"] - cur).days
-        when = f"{best['d']:%a %-m/%-d} morning"
-        what = f"the best of the next week is {when} (about {amt(best['avg'])} on average" + (f", up to {best['top'][0]:.0f}\" at {best['top'][1]}" if best["top"] and best["top"][0] >= thr else "") + f"; {sure})"
+        sure = "models agree" if spread_ratio < 0.7 else "models disagree, so a hint only" if spread_ratio > 1.2 else "models partly agree"
+        top = f" (up to {best['top'][0]:.0f}\" at {best['top'][1]})" if best["top"] and best["top"][0] >= thr else ""
         later = [f for f in have if f["d"] > best["d"]]
-        tail = "" if not later or max(f["avg"] for f in later) < 1.5 else ", and more is possible after it"
-        sentence2 = what[0].upper() + what[1:] + tail + "."
+        tail = ", with more after" if later and max(f["avg"] for f in later) >= 1.5 else ""
+        sentence2 = f"Best morning ahead: {best['d']:%a %-m/%-d}, about {amt(best['avg'])}{top}; {sure}{tail}."
     else:
-        sentence2 = "No meaningful snow is forecast over the next week."
+        sentence2 = "No meaningful snow in the next week."
     return f"{sentence1} {sentence2}"
 
 
@@ -344,6 +346,91 @@ def existing_read(today):
         return j if j.get("date") == today.isoformat() and j.get("text") else None
     except Exception:
         return None
+
+
+STATE_SLUG = {"CO": "colorado", "UT": "utah", "WY": "wyoming", "CA": "california", "OR": "oregon",
+              "NM": "new-mexico", "AZ": "arizona", "NV": "nevada"}
+ALIASES = {"bigbear": ["snow summit", "bear mountain", "big bear"], "snowbowl": ["arizona snowbowl", "snowbowl"],
+           "palisades": ["palisades tahoe", "palisades", "squaw valley"], "bachelor": ["bachelor"],
+           "taos": ["taos"], "sandia": ["sandia peak", "sandia"], "sierra": ["sierra at tahoe", "sierra"]}
+
+
+def norm_name(n):
+    n = re.sub(r"\(.*?\)", " ", n.lower()).replace("&", " ").replace("-", " ").replace(".", " ")
+    words = [w for w in re.split(r"[^a-z]+", n) if w and w not in
+             {"ski", "area", "resort", "mountain", "mountains", "mt", "mtn", "the", "and", "at", "of"}]
+    return " ".join(words)
+
+
+def parse_ots(html):
+    """Rows of (name, base inches, lifts open, lifts total, runs open, runs total, 3-day snowfall)
+    from an OnTheSnow state report page. Works on the visible text so small markup changes do not break it."""
+    html = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", html)
+    toks = [re.sub(r"\s+", " ", t).strip() for t in htmllib.unescape(re.sub(r"(?s)<[^>]+>", "\n", html)).split("\n")]
+    toks = [t for t in toks if t]
+    merged = []
+    for t in toks:                                   # "9" "/" "24" -> "9 / 24"
+        if t == "/" and merged and len(merged) >= 1 and merged[-1].isdigit():
+            merged.append("/")
+        elif merged and merged[-1] == "/" and t.isdigit() and len(merged) >= 2 and merged[-2].isdigit():
+            merged.pop(); a = merged.pop(); merged.append(f"{a} / {t}")
+        else:
+            merged.append(t)
+    pair = re.compile(r"^(\d+) ?/ ?(\d+)$")
+    base_re = re.compile(r"^(\d+) ?(?:\"|in|inches)?$|^[-\u2013\u2014]+$|^(?:N/?A|n/?a)$")
+    junk = {"open", "closed", "hold", "scheduled", "base", "lifts open", "runs open"}
+    rows, seen = [], set()
+    for i, t in enumerate(merged):
+        m = pair.match(t)
+        if not m or i < 2 or i + 1 >= len(merged) or not pair.match(merged[i + 1]):
+            continue
+        b = base_re.match(merged[i - 1])
+        if not b:
+            continue
+        name = next((x for x in reversed(merged[max(0, i - 5):i - 1]) if re.search(r"[A-Za-z]{3}", x) and x.lower() not in junk), None)
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        runs = pair.match(merged[i + 1])
+        snow3 = re.match(r"^(\d+(?:\.\d+)?)", merged[i + 2]) if i + 2 < len(merged) else None
+        rows.append({"name": name, "base": int(b.group(1)) if b.group(1) else None,
+                     "lifts": [int(m.group(1)), int(m.group(2))], "runs": [int(runs.group(1)), int(runs.group(2))],
+                     "snow3": float(snow3.group(1)) if snow3 else None})
+    return rows
+
+
+def conditions(resorts):
+    """Resort-reported base depth and lifts open, from OnTheSnow's state report pages."""
+    out, rows_total, problems = {}, 0, []
+    states = sorted({st for r in resorts for st in r["state"].split("/")})
+    pages = {}
+    for st in states:
+        slug = STATE_SLUG.get(st)
+        if not slug:
+            continue
+        try:
+            req = urllib.request.Request(f"https://www.onthesnow.com/{slug}/skireport",
+                                         headers={"User-Agent": "Mozilla/5.0 (family-powder-app, personal use)"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                pages[st] = parse_ots(r.read().decode("utf-8", "replace"))
+            rows_total += len(pages[st])
+        except Exception as e:
+            problems.append(f"{st}: {e}")
+        time.sleep(1)
+    allrows = [row for rows in pages.values() for row in rows]
+    keyed = {}
+    for row in allrows:
+        keyed.setdefault(norm_name(row["name"]), row)
+    for r in resorts:
+        cands = [norm_name(r["name"])] + [norm_name(a) for a in ALIASES.get(r["id"], [])]
+        hit = next((keyed[c] for c in cands if c in keyed), None)
+        if not hit:
+            near = [row for k, row in keyed.items() for c in cands if len(c) >= 5 and (c == k or c in k.split() or k in c.split())]
+            hit = near[0] if len({id(x) for x in near}) == 1 else None
+        if hit:
+            out[r["id"]] = {k: hit[k] for k in ("base", "lifts", "runs", "snow3")}
+    return {"generated": datetime.now(timezone.utc).isoformat(), "resorts": out, "rows": rows_total,
+            "missing": [r["id"] for r in resorts if r["id"] not in out], "problems": problems}
 
 
 def send(topic, title, body):
@@ -393,6 +480,7 @@ def build_message(cfg, forecasts, observed, now, threshold):
 
 def main():
     cfg = load_config()
+    all_resorts = list(cfg["resorts"])
     # Alert only where the kids and at least one parent have pass access.
     cfg["resorts"] = [r for r in cfg["resorts"] if r["state"] == "CO" and r.get("kids", True) and (r["dad"] or r["mom"])]
     resorts = cfg["resorts"]
@@ -411,9 +499,9 @@ def main():
     path.write_text(json.dumps({"generated": datetime.now(timezone.utc).isoformat(), "day": window, "resorts": observed}))
 
     try:
-        (path.parent / "joel.json").write_text(json.dumps(joel_post()))
+        (path.parent / "conditions.json").write_text(json.dumps(conditions(all_resorts)))
     except Exception as e:
-        errors.append(f"OpenSnow summary: {e}")
+        errors.append(f"conditions: {e}")
 
     forecasts = {r["id"]: [] for r in resorts}
     try:
@@ -430,8 +518,23 @@ def main():
     try:
         now_ = datetime.now(DENVER)
         keep = None if os.environ.get("TEST") == "true" else existing_read(now_.date())
-        read = keep or {"date": now_.date().isoformat(), "generated": datetime.now(timezone.utc).isoformat(),
-                        "text": read_of_the_day(cfg, forecasts, observed, now_)}
+        if keep:
+            read = keep
+        else:
+            text = read_of_the_day(cfg, forecasts, observed, now_)
+            try:
+                joel = joel_post()
+            except Exception as e:
+                joel = None
+                errors.append(f"OpenSnow: {e}")
+            blended = None
+            try:
+                blended = blend(text, joel)
+            except Exception as e:
+                errors.append(f"summary blend: {e}")
+            read = {"date": now_.date().isoformat(), "generated": datetime.now(timezone.utc).isoformat(),
+                    "text": blended or text, "blended": bool(blended),
+                    "joel": {k: joel[k] for k in ("headline", "date", "url")} if joel else None}
         if read.get("text"):
             (path.parent / "summary.json").write_text(json.dumps(read))
             print("TODAY'S READ:", read["text"])

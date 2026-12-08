@@ -2,8 +2,10 @@
 """Check every resort, save SNOTEL readings for the app, and push powder alerts via ntfy.
 
 Standard library only. Resort list comes from site/index.html, so there is one place to edit.
-Environment: NTFY_TOPIC, NOTIFY (true/false), TEST (true/false), POWDER_INCHES, APP_URL.
+Environment: NTFY_TOPIC, NOTIFY (true/false), TEST (true/false), POWDER_INCHES, APP_URL,
+ANTHROPIC_API_KEY (optional: lets the script write a 1-2 sentence summary of the OpenSnow Colorado post).
 """
+import html as htmllib
 import json
 import os
 import re
@@ -62,7 +64,7 @@ def model_set(resorts, models):
         "longitude": ",".join(str(r["lon"]) for r in resorts),
         "elevation": ",".join(str(r["elev"]) for r in resorts),
         "hourly": "snowfall,temperature_2m", "models": ",".join(models), "precipitation_unit": "inch",
-        "timeformat": "unixtime", "timezone": "America/Denver", "past_days": 2, "forecast_days": 4,
+        "timeformat": "unixtime", "timezone": "America/Denver", "past_days": 4, "forecast_days": 9,
     })
     res = get_json("https://api.open-meteo.com/v1/forecast?" + q)
     res = res if isinstance(res, list) else [res]
@@ -125,8 +127,8 @@ def snotel(resorts):
 
     cur_start, prev_start = six_am(cur) - timedelta(hours=24), six_am(cur) - timedelta(hours=48)
     q = urllib.parse.urlencode({
-        "stationTriplets": ",".join(ids), "elements": "SNWD", "duration": "HOURLY",
-        "beginDate": (now - timedelta(days=2)).strftime("%Y-%m-%d"),
+        "stationTriplets": ",".join(ids), "elements": "SNWD,WTEQ", "duration": "HOURLY",
+        "beginDate": (now - timedelta(days=5)).strftime("%Y-%m-%d"),
         "endDate": (now + timedelta(days=1)).strftime("%Y-%m-%d"),  # a bare date means 00:00
     })
     out = {}
@@ -134,10 +136,13 @@ def snotel(resorts):
         rid = ids.get(station.get("stationTriplet"))
         if not rid or not station.get("data"):
             continue
-        series = {}
-        for v in station["data"][0].get("values", []):
-            if v.get("value") is not None:
-                series[datetime.fromisoformat(v["date"])] = v["value"]
+        by_el = {}
+        for blk in station["data"]:
+            code = (blk.get("stationElement") or {}).get("elementCode")
+            by_el[code] = {datetime.fromisoformat(v["date"]): v["value"]
+                           for v in blk.get("values", []) if v.get("value") is not None}
+        series = by_el.get("SNWD") or {}
+        swe = by_el.get("WTEQ") or {}
         if not series:
             continue
         latest = max(series)
@@ -145,16 +150,28 @@ def snotel(resorts):
         if std_now - latest > timedelta(hours=6):
             continue
 
-        def at(t0):
-            """Depth reading closest to t0, if one is within 90 minutes."""
-            near = min(series, key=lambda k: abs(k - t0))
-            return series[near] if abs(near - t0) <= timedelta(minutes=90) else None
+        def at(t0, ser=series):
+            """Reading closest to t0, if one is within 90 minutes."""
+            if not ser:
+                return None
+            near = min(ser, key=lambda k: abs(k - t0))
+            return ser[near] if abs(near - t0) <= timedelta(minutes=90) else None
 
         def change(t0, t1):
             x, y = at(t0), (series[latest] if t1 is None else at(t1))
             if x is None or y is None or abs(y - x) > 48:  # missing data or sensor glitch
                 return None
             return round(y - x)
+
+        def fell(t0, t1):
+            """New snow: depth change, or water gain at ~10:1 when settling hides it."""
+            d = change(t0, t1)
+            w0, w1 = at(t0, swe), at(t1, swe)
+            if d is None:
+                return None
+            if w0 is not None and w1 is not None and w1 > w0:
+                d = max(d, round((w1 - w0) * 10))
+            return d
 
         c24 = change(latest - timedelta(hours=24), None)
         if c24 is None or series[latest] < 0:
@@ -163,13 +180,170 @@ def snotel(resorts):
                  "time": latest.strftime("%-m/%-d %-I %p")}
         # Same 24h-ending-6-a.m. windows the app uses for forecasts.
         sofar = change(cur_start, None)      # the window that is still running
-        night = change(prev_start, cur_start)  # the last finished window
         if sofar is not None:
             entry["sofar"] = sofar
-        if night is not None:
-            entry["night"] = night
+        # The three finished windows, keyed by the date of the 6 a.m. they end on.
+        hist = {}
+        for n in (1, 2, 3):
+            end = cur - timedelta(days=n)
+            v = fell(six_am(end) - timedelta(hours=24), six_am(end))
+            if v is not None:
+                hist[end.isoformat()] = v
+        if hist:
+            entry["hist"] = hist
+            night = hist.get((cur - timedelta(days=1)).isoformat())
+            if night is not None:
+                entry["night"] = night
         out[rid] = entry
     return out
+
+
+JOEL_URL = "https://opensnow.com/dailysnow/colorado"
+
+
+def joel_post():
+    """Headline, date and (when an API key is set) a short own-words summary of Joel Gratz's
+    OpenSnow Colorado Daily Snow. Only the headline and the summary are kept, never his text."""
+    req = urllib.request.Request(JOEL_URL, headers={"User-Agent": "Mozilla/5.0 (family-powder-app, personal use)"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        raw = r.read().decode("utf-8", "replace")
+    raw = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", raw)
+    text = htmllib.unescape(re.sub(r"(?s)<[^>]+>", "\n", raw))
+    lines = [re.sub(r"\s+", " ", ln).strip() for ln in text.split("\n")]
+    lines = [ln for ln in lines if ln]
+    skip = {"add alert", "add to favorites", "colorado daily snow", "colorado", "summary"}
+    try:
+        i = next(k for k, ln in enumerate(lines) if ln.lower() == "summary")
+    except StopIteration:
+        raise RuntimeError("no Summary section on the page")
+    headline = next((ln for ln in reversed(lines[:i]) if ln.lower() not in skip and len(ln) < 120), "")
+    body = []
+    for ln in lines[i + 1:]:
+        if ln.lower().startswith("short term forecast") or ln.lower().startswith("about our forecaster"):
+            break
+        body.append(ln)
+    body = " ".join(body)[:3000]
+    when = re.search(r"(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}",
+                     " ".join(lines[max(0, i - 8):i + 1]))
+    out = {"generated": datetime.now(timezone.utc).isoformat(), "headline": headline,
+           "date": when.group(0) if when else "", "url": JOEL_URL}
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if key and body:
+        try:
+            req = urllib.request.Request(
+                "https://api.anthropic.com/v1/messages",
+                data=json.dumps({
+                    "model": "claude-haiku-5-5", "max_tokens": 160,
+                    "messages": [{"role": "user", "content":
+                        "Below is today's Colorado ski forecast summary by Joel Gratz of OpenSnow. Write 1 or 2 plain sentences "
+                        "(under 45 words) in your own words saying where and when the best snow is expected and any notable "
+                        "weather pattern. No quotes, no hype, do not reuse his phrasing. Reply with the sentences only.\n\n" + body}],
+                }).encode(),
+                headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                out["summary"] = json.load(r)["content"][0]["text"].strip()
+        except Exception as e:
+            print("WARNING: summary failed:", e, file=sys.stderr)
+    return out
+
+
+def read_of_the_day(cfg, forecasts, observed, now):
+    """Two plain sentences on the pattern: what just fell, whether the storm lingers, what is next, how sure.
+    Built only from the app's own data (gauges, model estimates, forecasts), no outside text."""
+    cur = now.date() + timedelta(days=1 if now.hour >= 6 else 0)   # window ending 6 a.m. on this date is running
+    rs = cfg["resorts"]
+    early = now.hour < 6          # the 6 a.m. window ending today is almost done: use its gauge total so far
+    past = [cur - timedelta(days=n) for n in ((2, 1, 0) if early else (3, 2, 1))]
+    fut = [cur + timedelta(days=k) for k in range(1 if early else 0, 9 if early else 8)]
+
+    def measured(rid, d):
+        o = observed.get(rid) or {}
+        return o.get("sofar") if early and d == cur else (o.get("hist") or {}).get(d.isoformat())
+
+    def resort_vals(rid, d):
+        return [src[d] for src in forecasts.get(rid, []) if d in src]
+
+    def mean(xs):
+        xs = [x for x in xs if x is not None]
+        return sum(xs) / len(xs) if xs else None
+
+    # What the gauges measured vs what the models estimated for the same mornings
+    gauged = [r for r in rs if any(measured(r["id"], d) is not None for d in past)]
+    meas, est = [], []
+    for d in past:
+        m = mean([measured(r["id"], d) for r in gauged])
+        e = mean([statistics.median(v) for r in gauged if (v := [x for x in resort_vals(r["id"], d)])] or [None])
+        meas.append(m); est.append(e)
+    # Forecast for each coming morning: average of the resorts' middle values, plus how much the sources disagree
+    fc = []
+    for d in fut:
+        mids, spreads, top = [], [], None
+        for r in rs:
+            v = resort_vals(r["id"], d)
+            if not v:
+                continue
+            mid = statistics.median(v)
+            mids.append(mid); spreads.append(max(v) - min(v))
+            if top is None or mid > top[0]:
+                top = (mid, r["name"])
+        fc.append({"d": d, "avg": mean(mids), "spread": mean(spreads), "top": top})
+    have = [f for f in fc if f["avg"] is not None]
+    if not have and not any(m is not None for m in meas):
+        return None
+
+    def amt(x):
+        return f'{x:.0f}"' if x >= 1.5 else ('under 1"' if x < 0.5 else 'about 1"')
+
+    # ---- sentence 1: what just happened, and is it a fluke ----
+    parts = []
+    got = [m for m in meas if m is not None]
+    last_m, last_e = meas[-1], est[-1]
+    if got:
+        series = ", ".join(f"+{max(0, round(m))}\"" for m in got)
+        trend = ("building" if len(got) > 1 and got[-1] >= got[0] + 1 else
+                 "fading" if len(got) > 1 and got[-1] <= got[0] - 1 else "steady")
+        parts.append(f"Gauges averaged {series} over the last {len(got)} mornings ({trend}{'; the latest is overnight so far' if early else ''})")
+        if last_m is not None and last_e is not None:
+            if last_e - last_m >= 2 and last_m < 0.5 * last_e:
+                parts[-1] += f", well under the {last_e:.0f}\" the models estimated, so the latest storm may have underperformed or the gauges ran low"
+            elif last_m - last_e >= 2 and last_m > 2 * last_e:
+                parts[-1] += f", well over the {last_e:.0f}\" the models estimated, so they underdid it"
+    nxt = have[:2]
+    soon = mean([f["avg"] for f in nxt]) if nxt else None
+    if soon is not None and got:
+        if soon >= 1.5 and last_m is not None and last_m >= 1.5:
+            parts[-1] += f"; the storm is lingering, with about {amt(soon)} more expected over the next two mornings"
+        elif soon < 1 and last_m is not None and last_m >= 2:
+            parts[-1] += "; the storm has moved out"
+    sentence1 = (parts[0] if parts else "No fresh gauge readings today") + "."
+
+    # ---- sentence 2: what is next, and how sure ----
+    thr = float(os.environ.get("POWDER_INCHES") or 5)
+    best = max(have, key=lambda f: f["avg"]) if have else None
+    if best and best["avg"] >= 1.5:
+        spread_ratio = (best["spread"] or 0) / (best["avg"] + 0.5)
+        sure = "models agree" if spread_ratio < 0.7 else "models disagree, so treat it as a hint" if spread_ratio > 1.2 else "models partly agree"
+        lead = (best["d"] - cur).days
+        when = f"{best['d']:%a %-m/%-d} morning"
+        what = f"the best of the next week is {when} (about {amt(best['avg'])} on average" + (f", up to {best['top'][0]:.0f}\" at {best['top'][1]}" if best["top"] and best["top"][0] >= thr else "") + f"; {sure})"
+        later = [f for f in have if f["d"] > best["d"]]
+        tail = "" if not later or max(f["avg"] for f in later) < 1.5 else ", and more is possible after it"
+        sentence2 = what[0].upper() + what[1:] + tail + "."
+    else:
+        sentence2 = "No meaningful snow is forecast over the next week."
+    return f"{sentence1} {sentence2}"
+
+
+def existing_read(today):
+    """The summary the 5 a.m. run published, so later runs keep it all day."""
+    base = os.environ.get("APP_URL", "").strip()
+    if not base:
+        return None
+    try:
+        j = get_json(base.rstrip("/") + "/data/summary.json")
+        return j if j.get("date") == today.isoformat() and j.get("text") else None
+    except Exception:
+        return None
 
 
 def send(topic, title, body):
@@ -236,6 +410,11 @@ def main():
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"generated": datetime.now(timezone.utc).isoformat(), "day": window, "resorts": observed}))
 
+    try:
+        (path.parent / "joel.json").write_text(json.dumps(joel_post()))
+    except Exception as e:
+        errors.append(f"OpenSnow summary: {e}")
+
     forecasts = {r["id"]: [] for r in resorts}
     try:
         for rid, sources in model_forecasts(resorts).items():
@@ -247,6 +426,17 @@ def main():
             forecasts[r["id"]].append(nws_forecast(r))
         except Exception as e:
             errors.append(f"NOAA {r['name']}: {e}")
+
+    try:
+        now_ = datetime.now(DENVER)
+        keep = None if os.environ.get("TEST") == "true" else existing_read(now_.date())
+        read = keep or {"date": now_.date().isoformat(), "generated": datetime.now(timezone.utc).isoformat(),
+                        "text": read_of_the_day(cfg, forecasts, observed, now_)}
+        if read.get("text"):
+            (path.parent / "summary.json").write_text(json.dumps(read))
+            print("TODAY'S READ:", read["text"])
+    except Exception as e:
+        errors.append(f"daily read: {e}")
 
     message = build_message(cfg, forecasts, observed, datetime.now(DENVER), threshold)
     print(message or f"No {threshold:g}\"+ powder right now.")

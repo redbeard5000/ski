@@ -23,6 +23,9 @@ button{background:var(--card);border:1px solid var(--line);border-radius:10px;pa
 button[aria-pressed=true]{background:var(--snow);border-color:var(--snow);color:#fff}
 .sub,.small{color:var(--mute);font-size:12.5px}
 .banner{margin:12px 0;padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.joel{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:14px;line-height:1.35}
+.joel[hidden]{display:none}
+.joel b{font-weight:650}
 .banner.on{background:var(--soft);border-color:var(--snow)}
 .days{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
 .days button{flex:0 0 auto;min-width:58px;text-align:center;line-height:1.2}
@@ -44,9 +47,12 @@ select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--
 .tag{display:inline-block;font-size:10.5px;font-weight:650;letter-spacing:.04em;padding:1px 6px;border-radius:99px;background:var(--soft);color:var(--snow)}
 .tag.meas{background:var(--goodbg);color:var(--good)}.tag.est{background:var(--line);color:var(--mute)}
 .sofar{color:var(--good);font-weight:600}
-.bars{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin-top:10px;align-items:end}
-.col{text-align:center;font-size:11px;color:var(--mute);border-radius:6px;padding:2px 0}
+.bars{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;margin-top:10px;align-items:end}
+.col{text-align:center;font-size:10.5px;color:var(--mute);border-radius:6px;padding:2px 0}
 .col.sel{background:var(--soft);color:var(--ink)}
+.days button.pastday{border-bottom:3px solid var(--good)}
+.col.past .val{color:var(--good);font-weight:600}
+.bar.meas{background:var(--good)}.bar.est{background:var(--mute)}
 .plot{height:36px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
 .bar{width:70%;background:var(--snow);border-radius:4px 4px 0 0}
 .val{font-variant-numeric:tabular-nums;color:var(--ink);font-size:11px;min-height:15px}
@@ -68,6 +74,8 @@ a{color:var(--snow)}
   <div><h1 id="h1">❄ Family Powder</h1><div class="sub" id="status">Loading…</div></div>
   <button id="refresh">Refresh</button>
 </header>
+<div class="joel" id="read" hidden></div>
+<div class="joel" id="joel" hidden></div>
 <div class="banner" id="banner">Checking the forecast…</div>
 <div class="days" id="days" role="group" aria-label="Ski morning"></div>
 <div class="controls">
@@ -78,10 +86,10 @@ a{color:var(--snow)}
   <label class="small">Any date <input id="date" type="date" min="2026-11-01" max="2027-05-31" style="width:auto"></label>
   <label class="small">Where <select id="region"><option value="CO">Colorado</option><option value="UT">Utah</option><option value="WY">Wyoming</option><option value="CA">California</option><option value="OR">Oregon</option><option value="NM">New Mexico</option><option value="AZ/NV">Arizona, Nevada</option><option value="all">All</option></select></label>
   <label class="small">Drive <select id="drive"><option value="0">any</option><option value="120">under 2 h</option><option value="240">under 4 h</option><option value="540">under 9 h</option></select></label>
-  <label class="small live">Sort <select id="sort"><option value="snow">by snow</option><option value="drive">by drive</option></select></label>
+  <label class="small live">Sort <select id="sort"><option value="all">snow, all resorts ranked</option><option value="snow">snow, grouped by passes</option><option value="drive">drive time</option></select></label>
 </div>
 <p class="small live"><span class="tag meas">MEASURED</span> by a nearby gauge &nbsp;<span class="tag est">MODEL EST.</span> past, no gauge &nbsp;<span class="tag">FORECAST</span> still to come</p>
-<p class="small live">Each number is snow in the 24 hours ending 6 a.m. that day (what you'd ski at first chair). "Fresh" is the morning that just finished. Forecasts are the middle value of NOAA and the weather models; gauge readings refresh several times each morning. Tap a resort for the breakdown.</p>
+<p class="small live">Each tab is the snow in the 24 hours ending 6 a.m. that morning (what you'd ski at first chair). Green-underlined tabs already happened: the 3 latest mornings show gauge readings, or the models' best estimate where a resort has no gauge. Later tabs are forecasts. Forecasts are the middle value of NOAA and the weather models; gauge readings refresh several times each morning. Tap a resort for the breakdown.</p>
 <div id="list"></div>
 <p class="small">Forecasts: <a href="https://www.weather.gov/">NOAA / National Weather Service</a> and <a href="https://open-meteo.com/">Open-Meteo</a> (GFS, ECMWF, GEM, ICON, NBM; CC BY 4.0). Snow depth for GFS, ECMWF, GEM and ICON is this app's estimate from their water totals and air temperature; NOAA and NBM use their own snow ratios. Sensor readings: USDA NRCS SNOTEL, a nearby gauge and not the resort's official report. Not listed because none of your passes reach them (the Ski Utah Passport covers kids in grades 4-6): Alta, Snowbasin, Park City, Powder Mountain, Sundance and Grand Targhee, among others. Your passes also reach places in Idaho, Montana, Washington, Alaska, Texas, the East, Canada and abroad that are not listed. Forecast mornings use Mountain time. Pass rules, ticket prices and parking were checked Dec 3 to 5, 2026. Prices change by date, so confirm before you drive. Drive times are rough estimates.</p>
 </main>
@@ -155,7 +163,7 @@ const dayKey = ms => denver.format(new Date(ms));
 const addDays = (k,n) => { const d = new Date(k+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
 const label = (k,opt) => new Date(k+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",...opt});
 
-let data = {}, observed = null, pastDay = null, days = [], selected = null, open = null, powOnly = false, problems = [], maxDrive = 0, region = LIVE ? "CO" : "all", sortBy = LIVE ? "snow" : "drive";
+let data = {}, observed = null, pastDay = null, pastDays = [], days = [], selected = null, open = null, powOnly = false, problems = [], maxDrive = 0, region = LIVE ? "CO" : "all", sortBy = LIVE ? "all" : "drive";
 let threshold = store.get("thresh") || 5;
 
 /* Snow in the hour starting at `ms` counts toward the 6 a.m. report that follows it. */
@@ -193,7 +201,7 @@ async function loadModelSet(act, keys){
   const q = new URLSearchParams({
     latitude: act.map(r=>r.lat).join(","), longitude: act.map(r=>r.lon).join(","), elevation: act.map(r=>r.elev).join(","),
     hourly: "snowfall,temperature_2m", models: keys.join(","), precipitation_unit: "inch",
-    timeformat: "unixtime", timezone: "America/Denver", past_days: 2, forecast_days: 11
+    timeformat: "unixtime", timezone: "America/Denver", past_days: 4, forecast_days: 11
   });
   const res = await getJSON("https://api.open-meteo.com/v1/forecast?" + q), store_ = data;
   [].concat(res).forEach((loc,i) => {
@@ -253,12 +261,12 @@ function median(a){
 }
 /* Gauge readings for the finished window (pastDay) and the running one (days[0]). */
 const gauge = id => observed?.resorts?.[id];
-const night = id => observed?.day === days[0] ? gauge(id)?.night : null;
+const meas = (id, day) => gauge(id)?.hist?.[day];
 function kind(id, day){
-  if (day === pastDay) return night(id) != null ? "meas" : "est";
+  if (pastDays.includes(day)) return meas(id, day) != null ? "meas" : "est";
   return "fcst";
 }
-const snow = (id, day) => day === pastDay && night(id) != null ? Math.max(0, night(id)) : median(values(id, day));
+const snow = (id, day) => pastDays.includes(day) && meas(id, day) != null ? Math.max(0, meas(id, day)) : median(values(id, day));
 const fmt = v => v == null ? "–" : v < 0.1 ? "0" : v < 1 ? v.toFixed(1) : String(Math.round(v));
 const isPowder = v => v != null && v >= threshold;
 
@@ -335,26 +343,29 @@ function renderBanner(){
   if (hits.length > 6) b.append(el("div","small",`+ ${hits.length-6} more`));
 }
 
+/* Every tab is the snow that fell in the 24 hours ending 6 a.m. that morning. Green tabs already happened. */
 function renderDays(){
   const box = $("days"), x = box.scrollLeft;
-  box.replaceChildren(...[pastDay, ...days].map((d,i) => {
-    const btn = el("button");
+  box.replaceChildren(...[...pastDays, ...days].map(d => {
+    const btn = el("button", pastDays.includes(d) ? "pastday" : "");
     btn.setAttribute("aria-pressed", d === selected);
-    btn.append(el("div", null, i === 0 ? "Fresh" : d === dayKey(Date.now()) ? "Today" : d === addDays(dayKey(Date.now()),1) ? "Tmrw" : label(d,{weekday:"short"})), el("div","small", label(d,{month:"numeric",day:"numeric"})));
+    btn.append(el("div", null, label(d,{weekday:"short"}) + " AM"), el("div","small", label(d,{month:"numeric",day:"numeric"}) + (pastDays.includes(d) ? " ✓" : "")));
     if (d === selected) btn.lastChild.style.color = "#fff";
     btn.onclick = () => { selected = d; render(); };
     return btn;
   }));
   box.scrollLeft = x;
+  const cur = box.querySelector('[aria-pressed="true"]');
+  if (cur && !box.dataset.done){ box.dataset.done = "1"; box.scrollLeft = Math.max(0, cur.offsetLeft - 60); }
 }
 
-function card(r){
+function card(r, rank){
   const v = snow(r.id, selected), c = el("div", "card" + (isPowder(v) ? " pow" : ""));
   c.id = "c-"+r.id;
   const head = el("button","head");
   head.setAttribute("aria-expanded", open === r.id);
   const top = el("div","top"), left = el("div"), right = el("div");
-  left.append(el("div","name", r.name));
+  left.append(el("div","name", (rank ? rank + ". " : "") + r.name));
   const badges = el("div","badges");
   for (const w of access(r, selected)) badges.append(el("span", "badge"+(w.ok?"":" no"), `${w.ok?"✓":"✕"} ${w.name}: ${w.why}`));
   left.append(badges);
@@ -378,13 +389,14 @@ function card(r){
   head.append(top);
 
   const obs = gauge(r.id);
-  if (obs) head.append(el("div","small", `${r.gauge} sensor: ${obs.change24 > 0 ? "+" : ""}${obs.change24}" depth in last 24h, ${obs.depth}" total (read ${obs.time}). Gauges read depth, so settling can make them run low.`));
+  if (obs) head.append(el("div","small", `${r.gauge} sensor: ${obs.change24 > 0 ? "+" : ""}${obs.change24}" depth in last 24h, ${obs.depth}" total (read ${obs.time}). The gauge sits at one spot, often lower than the resort's summit, so resort-reported totals can run higher.`));
 
   const bars = el("div","bars");
-  const max = Math.max(threshold, ...R.filter(inRegion).flatMap(x => days.map(d => snow(x.id,d) || 0)));
-  for (const d of days){
-    const n = snow(r.id,d), col = el("div","col"+(d===selected?" sel":"")), plot = el("div","plot");
-    if (n >= 0.1){ const bar = el("div","bar"); bar.style.height = Math.max(2, n/max*34)+"px"; plot.append(bar); }
+  const all = [...pastDays, ...days];
+  const max = Math.max(threshold, ...R.filter(inRegion).flatMap(x => all.map(d => snow(x.id,d) || 0)));
+  for (const d of all){
+    const n = snow(r.id,d), col = el("div","col"+(d===selected?" sel":"")+(pastDays.includes(d)?" past":"")), plot = el("div","plot");
+    if (n >= 0.1){ const bar = el("div","bar"+(pastDays.includes(d)?" "+kind(r.id,d):"")); bar.style.height = Math.max(2, n/max*34)+"px"; plot.append(bar); }
     col.title = `${label(d,{weekday:"short",month:"short",day:"numeric"})}: ${fmt(n)}"`;
     col.append(el("div","val", fmt(n)), plot, el("div", null, label(d,{weekday:"narrow"})));
     bars.append(col);
@@ -468,14 +480,42 @@ function render(){
   $("date").value = selected;
   const list = $("list");
   list.replaceChildren();
+  if (sortBy === "all"){
+    const rs = R.filter(r => inRegion(r) && (!powOnly || isPowder(snow(r.id, selected))) && (!maxDrive || r.drive <= maxDrive))
+      .sort((a,b) => (snow(b.id,selected) ?? -1) - (snow(a.id,selected) ?? -1) || a.drive - b.drive);
+    if (rs.length) list.append(el("h2", null, `${label(selected,{weekday:"short",month:"numeric",day:"numeric"})} morning, most snow first (${rs.length} resorts)`), ...rs.map((r,i) => card(r, i+1)));
+    else list.append(el("p", null, "No resort matches those filters."));
+    return;
+  }
   const titles = ["All four on pass", "One parent needs a ticket", "Both parents need tickets", "Kids need tickets"];
   for (let g = 0; g < 4; g++){
     const rs = R.filter(r => inRegion(r) && group(r, selected) === g && (!powOnly || isPowder(snow(r.id, selected))) && (!maxDrive || r.drive <= maxDrive))
       .sort((a,b) => (sortBy === "snow" && (snow(b.id,selected) ?? -1) - (snow(a.id,selected) ?? -1)) || a.drive - b.drive);
     if (!rs.length) continue;
-    list.append(el("h2", null, `${titles[g]} (${rs.length})`), ...rs.map(card));
+    list.append(el("h2", null, `${titles[g]} (${rs.length})`), ...rs.map(r => card(r)));
   }
   if (!list.children.length) list.append(el("p", null, "No resort matches those filters."));
+}
+
+function renderRead(j){
+  const box = $("read");
+  if (!LIVE || !j || !j.text || Date.now() - Date.parse(j.generated) > 40*3600e3){ box.hidden = true; return; }
+  box.replaceChildren(el("b", null, "Today's read: "), document.createTextNode(j.text));
+  box.hidden = false;
+}
+
+function renderJoel(j){
+  const box = $("joel");
+  if (!LIVE || !j || Date.now() - Date.parse(j.generated) > 40*3600e3 || !(j.summary || j.headline)){ box.hidden = true; return; }
+  box.replaceChildren();
+  const when = j.date ? ` (${j.date.replace(/, \d{4}$/, "")})` : "";
+  box.append(el("b", null, "Joel Gratz, OpenSnow" + when + ": "));
+  box.append(document.createTextNode(j.summary || `"${j.headline}"`));
+  box.append(document.createTextNode(" "));
+  const a = el("a", null, j.summary ? "Full forecast" : "Read the full Colorado forecast");
+  a.href = j.url; a.target = "_blank"; a.rel = "noopener";
+  box.append(a);
+  box.hidden = false;
 }
 
 async function load(){
@@ -484,8 +524,10 @@ async function load(){
   /* The window ending 6 a.m. that is still running; the one before it is finished and measured. */
   const running = bucketOf(Date.now());
   days = Array.from({length:10}, (_,i) => addDays(running,i));
-  pastDay = addDays(running, -1);
-  if (!selected) selected = days[0];
+  pastDays = [-3,-2,-1].map(n => addDays(running, n));
+  pastDay = pastDays[2];
+  /* Mornings open on the snow that just fell; afternoons open on the next powder morning. */
+  if (!selected) selected = new Date().getHours() < 12 ? pastDay : days[0];
   data = Object.fromEntries(R.map(r => [r.id, {src:{}}]));
   problems = []; observed = null;
   render();
@@ -493,6 +535,8 @@ async function load(){
   const jobs = [
     loadModels().catch(() => problems.push("weather models")),
     Promise.allSettled(R.filter(inRegion).map(loadNWS)).then(res => { const bad = res.filter(x => x.status === "rejected").length; if (bad) problems.push(`NOAA (${bad} of ${res.length})`); }),
+    getJSON("data/summary.json?" + Date.now()).then(renderRead).catch(() => {}),
+    getJSON("data/joel.json?" + Date.now()).then(renderJoel).catch(() => {}),
     getJSON("data/observed.json?" + Date.now()).then(j => {
       /* Ignore a stale file so old snow never reads as new. */
       if (Date.now() - Date.parse(j.generated) < 18*3600e3) observed = j;   /* the 6 a.m. window is checked per use */
